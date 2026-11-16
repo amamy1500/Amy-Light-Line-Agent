@@ -1,3 +1,4 @@
+import { currentCustomerSql } from "./current-customer";
 import type { Queryable } from "./migrate";
 
 // Thin typed wrappers over the SQL functions in migrations/0001_core.sql.
@@ -355,6 +356,10 @@ export interface PendingAlert {
   transcript: Array<{ role: string; message?: string | null }> | null;
   /** The daily summary's numbers, or what an urgent alert is about. */
   detail: { held?: number; hours?: number; urgent?: UrgentKind; summary?: string } | null;
+  /** About lights we already put up (lib/db/current-customer.ts): the email says "Existing customer". */
+  currentCustomer?: boolean;
+  /** The assistant flagged this call urgent mid-call; the lead email after the call says so. */
+  urgentKind?: UrgentKind | null;
 }
 
 /** Claims up to `limit` pending alerts (incrementing attempts) and returns them with render context. */
@@ -400,7 +405,10 @@ export async function claimPendingAlerts(db: Queryable, limit = 20, maxAttempts 
               where s2.call_id = cl.call_id) as transcript,
             coalesce(exists (select 1 from public.event e where e.aggregate_id = ca.id and e.type = 'consent.recording_declined'), false)
               as "recordingDeclined",
-            cl.detail
+            cl.detail,
+            coalesce(${currentCustomerSql("l.id")}, false) as "currentCustomer",
+            (select u.detail ->> 'urgent' from public.outbox u
+              where u.call_id = cl.call_id and u.kind = 'urgent' order by u.created_at limit 1) as "urgentKind"
        from claimed cl
        left join public.lead l on l.id = cl.lead_id
        join public.business bz on bz.id = coalesce(l.business_id, cl.business_id)

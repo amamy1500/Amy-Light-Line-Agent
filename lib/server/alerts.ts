@@ -64,13 +64,23 @@ export function renderAlert(alert: PendingAlert, baseUrl: string, recording?: Re
   // The company first: one office answers for several, and Amy must know which one is calling.
   const company = alert.companyKind === "front_desk" ? "Company not given" : alert.companyName;
   const line = `${company} · ${sourceLabel(alert.channelLabel)}`;
-  const urgent = alert.kind === "urgent" && alert.detail?.urgent ? `${URGENT_LABEL[alert.detail.urgent]}: ${alert.detail.summary ?? ""}`.trim() : null;
+  // A call about lights we already put up is not a new sale (Matt's timer question, 2026-11-11).
+  const headline =
+    alert.kind === "agent_lead" && alert.currentCustomer ? `Existing customer call from ${who}` : HEADLINE[alert.kind](who);
+  // The lead email after a call that was flagged urgent mid-call says so, so it reads as the same call.
+  const flaggedUrgent = alert.kind === "agent_lead" ? (alert.urgentKind ?? null) : null;
+  const urgent =
+    alert.kind === "urgent" && alert.detail?.urgent
+      ? `${URGENT_LABEL[alert.detail.urgent]}: ${alert.detail.summary ?? ""}`.trim()
+      : flaggedUrgent
+        ? `${URGENT_LABEL[flaggedUrgent]}. The assistant flagged it during the call.`
+        : null;
   const visit = mapsNote(alert.mapsVisible);
   const details = [urgent, alert.address, alert.serviceWanted, alert.timing, alert.callbackWindow && `call ${alert.callbackWindow}`, visit]
     .filter(Boolean)
     .join("; ");
   const action = alert.kind === "answered" ? "Log the outcome" : alert.kind === "review" ? "Review" : "Call back";
-  const subject = `${line}: ${HEADLINE[alert.kind](who)}${alert.mapsVisible === "no" ? " (site visit to schedule)" : ""}`;
+  const subject = `${line}: ${headline}${flaggedUrgent ? " (urgent)" : ""}${alert.mapsVisible === "no" ? " (site visit to schedule)" : ""}`;
 
   if (alert.channel === "email") return renderEmail(alert, { subject, company, urgent, action, link, recording });
 
@@ -98,7 +108,16 @@ type Row = { label: string; text: string; html?: string };
 /** The line under the subject that says what to do, for the alerts that ask Amy to call someone back. */
 function introLine(alert: PendingAlert, company: string): string | null {
   const when = alert.callbackWindow ? ` ${alert.callbackWindow}` : " soon";
-  if (alert.kind === "agent_lead") return `A new customer called ${company}, and the assistant took their details. Please give them a call back${when}.`;
+  if (alert.kind === "urgent") {
+    // Sent mid-call, before most details exist (2026-11-11): it says so, instead of a column of "Not given".
+    return "Heads-up, sent while the caller was still talking to the assistant. The full details, the recording and the conversation follow in a second email after the call.";
+  }
+  if (alert.kind === "agent_lead") {
+    const who = alert.currentCustomer ? `A customer we've already done lights for called ${company} about their lights` : `A new customer called ${company}`;
+    const got = alert.address ? ", and the assistant took their details" : ", but the call ended before the assistant got their address";
+    const earlier = alert.urgentKind ? " You already had an urgent heads-up about this call; this is the full record." : "";
+    return `${who}${got}. Please give them a call back${when}.${earlier}`;
+  }
   if (alert.kind === "message") return `A customer left a voicemail for ${company}. Please give them a call back${when}.`;
   return null;
 }
@@ -154,7 +173,7 @@ function renderEmail(alert: PendingAlert, parts: EmailParts): RenderedAlert {
       text: phone,
       html: alert.contactPhone ? `<a href="tel:${escapeHtml(alert.contactPhone)}" style="color:#0b57d0">${escapeHtml(phone)}</a>` : escapeHtml(phone),
     },
-    { label: "Best time to call", text: alert.callbackWindow ?? "Not given" },
+    { label: "Best time to call", text: alert.callbackWindow ?? (alert.kind === "urgent" ? "As soon as you can" : "Not given") },
   ];
   const mapsSearch = alert.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(alert.address)}` : null;
   const job: Row[] = [
@@ -169,7 +188,8 @@ function renderEmail(alert: PendingAlert, parts: EmailParts): RenderedAlert {
   ];
   const intro = introLine(alert, parts.company);
   const called = calledAtText(alert);
-  const recording = recordingLine(alert, parts.recording);
+  // The heads-up goes out mid-call, before there is a recording; its intro says the recording follows.
+  const recording = alert.kind === "urgent" ? null : recordingLine(alert, parts.recording);
   const turns = conversation(alert);
 
   const rowsText = (rows: Row[]) => rows.map((r) => `${r.label}: ${r.text}`);
@@ -374,7 +394,8 @@ export function senderFromEnv(env: AppEnv, deps: { fetchImpl?: typeof fetch; smt
       }
       let email = rendered;
       const attachments: MailMessage["attachments"] = [];
-      if (alert.kind !== "digest" && hasCallRecording(alert)) {
+      // An urgent heads-up never waits for audio: the call is still going, and the lead email brings it.
+      if (alert.kind !== "digest" && alert.kind !== "urgent" && hasCallRecording(alert)) {
         const audio = await fetchRecording(alert, env, fetchImpl);
         // Retried by the next sweep (about a minute), so the audio usually makes it; after that, the email goes without.
         if (!audio && alert.attempts < RECORDING_WAIT_ATTEMPTS) throw new Error("call recording not ready yet; will retry");
