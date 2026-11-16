@@ -28,17 +28,35 @@ function sentenceStart(name: string): string {
 
 /**
  * When nothing approved answers a question (Amy, 2026-10-29): don't guess, and
- * make sure the person calling back sees it. `name` is who calls back.
+ * make sure the person calling back sees it. Pavan's wording, 2026-11-16: say
+ * plainly that the assistant doesn't have the full answer, and that the team
+ * will get back to them. `name` is who calls back.
  */
 export function dontGuessLine(name: string): string {
-  return `I don't want to give you the wrong information on that. I'll make sure ${name} sees the question before the callback.`;
+  return `I don't have complete information on that, so I don't want to guess. I'll make sure ${name} sees your question, and they'll get back to you as soon as they can.`;
 }
 
 /**
  * The question Amy asks about every property (2026-10-29), naming the front
  * and the roofline since that is what Josh looks at (after the first live call).
+ * A plain yes-or-no that ends on the question: the old "easy to see, or mostly
+ * hidden by trees?" was answered "Yes" halfway through on every live call
+ * (2026-11-09 to 11-11), which cut the assistant off and left the answer unclear.
  */
-export const MAPS_QUESTION = "Is the front of your home and the roofline pretty easy to see on Google Maps, or is it mostly hidden by trees?";
+export const MAPS_QUESTION = "Is the front of your home and the roofline easy to see on Google Maps?";
+
+/**
+ * A caller who keeps playing around (Pavan, 2026-11-16): the second time, the
+ * same redirect, shorter and without the joke. `company` is the company's name.
+ */
+export function offTopicRedirectLine(company: string): string {
+  return `I can only help with lights for ${company}. Is there anything about lights I can help with?`;
+}
+
+/** The third time, or a call that is only a prank: a kind close, no scolding. */
+export function offTopicCloseLine(company: string): string {
+  return `No problem. If you ever need lights put up, give us a call. Thanks for calling ${company}!`;
+}
 
 /**
  * A home that's hard to see on Google Maps needs a visit, which the team sets

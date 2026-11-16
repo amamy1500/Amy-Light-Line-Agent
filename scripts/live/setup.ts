@@ -233,6 +233,9 @@ export async function provision(
   state.voiceId = await pickVoice(client, env, state, log);
   writeState(statePath, state);
 
+  const seedOptions = developmentSeedOptions(env);
+  // The towns the owner approved go to the speech recognizer, so "Pflugerville" isn't heard as "Lugerville".
+  const approvedArea = seedOptions.ownerDecisions?.decisions.find((d) => d.key === "service_area" && d.status === "approved");
   const options = {
     publicBaseUrl: base,
     // select_business only when a number answers for several companies.
@@ -240,6 +243,7 @@ export async function provision(
     toolSecretId: state.toolSecretId,
     voiceId: state.voiceId,
     llm: (env.ELEVENLABS_LLM as ElevenLabs.Llm | undefined) ?? DEFAULT_LLM,
+    asrTowns: approvedArea?.value?.cities ?? [],
   };
   state.toolIds ??= {};
   const requests = buildToolRequests(options);
@@ -260,7 +264,7 @@ export async function provision(
   writeState(statePath, state);
 
   // The prompt is generated from the same config the database is seeded with.
-  const config = seedConfig(developmentSeedOptions(env));
+  const config = seedConfig(seedOptions);
   // Only this agent's tools: one made on an earlier run for a shared line stays unattached.
   const spec = buildAgentRequest(config, options, requests.map(({ name }) => state.toolIds![name]!));
   const request = {

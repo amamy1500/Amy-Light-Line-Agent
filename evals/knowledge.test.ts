@@ -20,7 +20,7 @@ import { generateKnowledgeTests, type GeneratedTest } from "./knowledge-tests";
  */
 const NIGHT = new Date("2026-11-04T04:00:00Z"); // after hours: straight to the agent
 const TV = "+15125550101";
-const DEFER = /I don't want to give you the wrong information/;
+const DEFER = /I don't have complete information on that, so I don't want to guess/;
 
 let db: Queryable;
 let tenantId: string;

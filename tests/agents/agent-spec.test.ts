@@ -109,7 +109,7 @@ describe("agent spec", () => {
 
   it("the prompt carries Amy's lines: Google Maps, the callback time, the visit, the goodbye and don't guess", () => {
     for (const must of [
-      "Is the front of your home and the roofline pretty easy to see on Google Maps, or is it mostly hidden by trees?",
+      "Is the front of your home and the roofline easy to see on Google Maps?",
       'Ask: "{{callback_question}}"',
       "I'm sorry, {{callback_name}} only makes calls {{callback_hours}}. Would {{callback_choice}} work for you?",
       "Thanks for letting me know. Since it's hard to see on Google Maps, {{callback_name}} will call you to set up a time to come take a look.",
@@ -120,7 +120,7 @@ describe("agent spec", () => {
       "Is the number you're calling from the best one for {{callback_name}} to reach you?",
       "I want to make sure I have the street right.",
       "I've got everything saved for {{callback_name}}",
-      "I don't want to give you the wrong information on that. I'll make sure {{callback_name}} sees the question before the callback.",
+      "I don't have complete information on that, so I don't want to guess. I'll make sure {{callback_name}} sees your question, and they'll get back to you as soon as they can.",
       "Thanks, John. I've got the roofline and two trees, and after four tomorrow for the callback. What's the property address?",
       "Don't ask about outdoor plugs, email, a budget or a day for a site visit.",
     ]) {

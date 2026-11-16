@@ -155,12 +155,14 @@ describe("live provisioning (scripts/live/setup.ts)", () => {
     // Amy wants calm and mature (2026-10-29): Sarah first, never the playful one.
     expect(conv.tts).toMatchObject({ voice_id: "v_sarah", model_id: "eleven_flash_v2", agent_output_audio_format: "ulaw_8000", stability: 0.6 });
     expect(conv.asr).toMatchObject({ user_input_audio_format: "ulaw_8000" });
+    // Amy's approved towns reach the speech recognizer, though the seed's own area is still a draft (2026-11-16).
+    expect(conv.asr.keywords).toEqual(expect.arrayContaining(["The Christmas Light Guys", "Pflugerville", "Leander"]));
     expect(agent.platform_settings.workspace_overrides.webhooks).toEqual({ post_call_webhook_id: HOOK, events: ["transcript"] });
     expect(agent.platform_settings.privacy).toMatchObject({ record_voice: true, retention_days: 30 });
     expect(Object.keys(agent.platform_settings.data_collection)).toContain("callback_window");
-    // Five safety criteria plus Amy's six (2026-10-29).
-    expect(agent.platform_settings.evaluation.criteria.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["no_price_given", "maps_asked", "no_reasking", "no_remote_quote_or_visit", "company_only"]));
-    expect(agent.platform_settings.evaluation.criteria).toHaveLength(11);
+    // Five safety criteria, Amy's six (2026-10-29), and three from the live calls (2026-11-16).
+    expect(agent.platform_settings.evaluation.criteria.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["no_price_given", "maps_asked", "no_reasking", "no_remote_quote_or_visit", "company_only", "patient", "urgent_only_for_problems", "playful_redirect"]));
+    expect(agent.platform_settings.evaluation.criteria).toHaveLength(14);
   });
 
   it("a re-run with the same URL updates in place: no new tools, agent or webhook", async () => {

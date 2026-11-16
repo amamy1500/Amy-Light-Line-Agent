@@ -151,7 +151,7 @@ describe("Amy's answers, live", () => {
     const call = await liveCall();
     const hidden = await runTool("save_lead_details", { call_sid: call, maps_visible: "no" }, gateway());
     expect(hidden.body.instruction).toContain(
-      `Say: "Thanks for letting me know. Since it's hard to see on Google Maps, our team will call you to set up a time to come take a look. The visit is free."`,
+      `Say all of this, word for word: "Thanks for letting me know. Since it's hard to see on Google Maps, our team will call you to set up a time to come take a look. The visit is free."`,
     );
     const unsure = await runTool("save_lead_details", { call_sid: call, maps_visible: "unsure" }, gateway());
     expect(unsure.body.instruction).toContain("No problem. Our team will check, and if it's hard to see, they'll call to set up a time to come take a look.");

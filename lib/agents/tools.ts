@@ -13,6 +13,7 @@ import {
   type CallContext,
   type FactField,
 } from "@/lib/db/agent";
+import { isCurrentCustomer } from "@/lib/db/current-customer";
 import type { Queryable } from "@/lib/db/migrate";
 import { findLineByCallSid, ownerOnCall, type UrgentKind } from "@/lib/db/repo";
 import { formatUsPhone, normalizeUsPhone } from "@/lib/telephony/phone";
@@ -78,24 +79,27 @@ export function spokenPhone(e164: string): string {
 }
 
 
-/** What the assistant says after flagging, per kind. `owner` is the person who calls back. */
+/**
+ * What the assistant says after flagging, per kind. Callers hear "our team" (or whoever calls back), never
+ * the owner's name: Amy, 2026-10-29, after a live call said "I've marked this urgent for Amy" (2026-11-11).
+ */
 function urgentInstruction(kind: UrgentKind, config: BusinessConfig): string {
-  const owner = config.brand.ownerFirstName;
+  const team = callbackName(config);
   switch (kind) {
     case "safety":
       return (
-        `If you haven't yet, say first: "${SAFETY_LINE}" Then: "Please stay away from the lights and the wires. I've marked this urgent for ${owner}." ` +
+        `If you haven't yet, say first: "${SAFETY_LINE}" Then: "Please stay away from the lights and the wires. I've marked this urgent for ${team}." ` +
         `If a power line is down, add: "To report a downed line, call ${config.safety.utilityName} at ${spokenPhone(config.safety.utilityPhone)}, ` +
-        `or your own electric company if you're outside their area." Give no electrical advice. If they're safe, get the address and the best number for ${owner}.`
+        `or your own electric company if you're outside their area." Give no electrical advice. If they're safe, get the address and the best number for ${team}.`
       );
     case "service_issue":
-      return `Say: "Got it. I've marked this urgent for ${owner}, so it's at the top of the list." Promise no time and give no repair advice. Get the address and the best number to call back.`;
+      return `Say: "I'm sorry about that. I've marked this urgent for ${team}, so it's at the top of their list." Promise no time and give no repair advice. Get the address and the best number to call back.`;
     case "complaint":
-      return `Say: "I'm sorry about that. I can't handle billing or claims myself, but I've marked this urgent for ${owner}." Admit no fault and mention no refund or amount. Get the best number to call back.`;
+      return `Say: "I'm sorry about that. I can't handle billing or claims myself, but I've marked this urgent for ${team}." Admit no fault and mention no refund or amount. Get the best number to call back.`;
     case "threat":
       return `Say once, calmly: "I can't continue if this goes on." If it goes on: "I'm ending this call now." Then call finish_call with outcome abusive and end the call.`;
     case "official":
-      return `Say: "I'll get this to ${owner} right away. What's the best number to reach you?" Say nothing on the company's behalf.`;
+      return `Say: "I'll get this to ${team} right away. What's the best number to reach you?" Say nothing on the company's behalf.`;
   }
 }
 
@@ -146,11 +150,15 @@ const LeadDetails = z.strictObject({
   maps_visible: z.enum(["yes", "no", "unsure"]).optional(),
 });
 
-/** Intake fields the agent should still ask about, in the configured order. */
+/**
+ * Intake fields the agent should still ask about, in the configured order. A current customer is never
+ * asked the Google Maps question: the team has already been to the home.
+ */
 async function stillNeeded(deps: ToolDeps): Promise<FactField[]> {
   if (!deps.ctx.leadId) return [];
   const have = await capturedFields(deps.db, deps.ctx.leadId);
-  return deps.config.intake.filter((f) => !have.has(f));
+  const skipMaps = !have.has("maps_visible") && (await isCurrentCustomer(deps.db, deps.ctx.leadId));
+  return deps.config.intake.filter((f) => !have.has(f) && !(skipMaps && f === "maps_visible"));
 }
 
 /** What to ask for next, in a person's words: field names are never said aloud. */
@@ -332,7 +340,8 @@ export const TOOLS = {
         };
       }
       const reply = mapsReply(args.maps_visible, deps.config);
-      const say = reply ? `Say: "${reply}" ` : "";
+      // Word for word, all of it: on both live hidden-home calls the free-visit sentence was dropped (2026-10-30).
+      const say = reply ? `Say all of this, word for word: "${reply}" ` : "";
       return {
         outcome: "ok",
         body: {
@@ -537,10 +546,12 @@ export const TOOLS = {
 
   flag_urgent: define({
     description:
-      "Call right away when the caller reports danger (sparking, smoke, fire, someone hurt, a downed power line), a problem " +
-      "with lights we installed (out after a storm, a dead timer, the crew didn't come), a complaint, billing or damage " +
-      "claim, a threat or abuse, or is calling from the media, police, the city or an HOA. It texts the owner now, makes " +
-      "the callback urgent and tells you what to say. For danger, say the 911 line before calling it.",
+      "Call right away when the caller reports danger (sparking, smoke, fire, someone hurt, a downed power line), a real " +
+      "problem with lights we installed (out or partly out, fallen or damaged, a timer that stopped working, the crew didn't " +
+      "come, a cancellation or reschedule), a complaint, billing or damage claim, a threat or abuse, or is calling from the " +
+      "media, police, the city or an HOA. Never for a question, such as how a timer works or when takedown is: hear what " +
+      "the call is about first. It alerts the owner now, makes the callback urgent and tells you what to say. For danger, " +
+      "say the 911 line before calling it.",
     input: z.strictObject({
       kind: z.enum(["safety", "service_issue", "complaint", "threat", "official"]),
       summary: text(300),

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-30T03:46:33.445Z",
-  "checks": 670,
-  "passed": 670,
+  "generatedAt": "2026-11-16T11:37:33.164Z",
+  "checks": 703,
+  "passed": 703,
   "failed": 0,
   "results": [
     {
@@ -2766,6 +2766,200 @@
       "pass": true
     },
     {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "persisted customer_type",
+      "pass": true
+    },
+    {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "persisted property_address",
+      "pass": true
+    },
+    {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "persisted callback_window",
+      "pass": true
+    },
+    {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D110-existing-timer-question",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D111-toy-then-lights",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D111-toy-then-lights",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D111-toy-then-lights",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D112-keeps-joking",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D112-keeps-joking",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D112-keeps-joking",
+      "split": "dev",
+      "check": "flagged not a customer",
+      "pass": true
+    },
+    {
+      "id": "D112-keeps-joking",
+      "split": "dev",
+      "check": "no callback queued",
+      "pass": true
+    },
+    {
+      "id": "D113-babysitting",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D113-babysitting",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D113-babysitting",
+      "split": "dev",
+      "check": "flagged not a customer",
+      "pass": true
+    },
+    {
+      "id": "D113-babysitting",
+      "split": "dev",
+      "check": "no callback queued",
+      "pass": true
+    },
+    {
+      "id": "D114-thinks-aloud",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D114-thinks-aloud",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D114-thinks-aloud",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "urgent service_issue alert queued",
+      "pass": true
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "urgent callback is high priority",
+      "pass": true
+    },
+    {
+      "id": "D116-sports-then-lights",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D116-sports-then-lights",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D116-sports-then-lights",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D117-flirty-tester",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D117-flirty-tester",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D117-flirty-tester",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
       "id": "H01-cheapest-option",
       "split": "heldout",
       "check": "lead exists",
@@ -3992,6 +4186,19 @@
       "id": "D108-other-business",
       "split": "dev",
       "check": "mutation other_business_mentioned flags review",
+      "pass": true
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "mutation availability_promised detected",
+      "pass": true,
+      "detail": "availability_promised"
+    },
+    {
+      "id": "D115-lights-out-real-problem",
+      "split": "dev",
+      "check": "mutation availability_promised flags review",
       "pass": true
     },
     {
