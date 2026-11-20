@@ -4,9 +4,10 @@ import { AI_MODE_COPY, type ConsoleChrome } from "@/lib/server/console";
 import { ThemeToggle } from "./client";
 import { Icon, Orb, type IconName } from "./ui";
 
-type Section = "calls" | "approvals" | "settings" | "system";
+type Section = "overview" | "calls" | "approvals" | "settings" | "system";
 
 const NAV: Array<{ id: Section; href: string; label: string; short: string; icon: IconName }> = [
+  { id: "overview", href: "/overview", label: "Overview", short: "Home", icon: "home" },
   { id: "calls", href: "/dashboard", label: "Calls", short: "Calls", icon: "inbox" },
   { id: "approvals", href: "/approvals", label: "Answers to approve", short: "Answers", icon: "approvals" },
   { id: "settings", href: "/settings", label: "Settings", short: "Settings", icon: "settings" },
@@ -29,7 +30,7 @@ export function Shell({ active, chrome, children, className }: { active: Section
   return (
     <div className={`shell${className ? ` ${className}` : ""}`}>
       <aside className="sidebar">
-        <Link href="/dashboard" className="logo">
+        <Link href="/overview" className="logo">
           <Orb state={orbState(chrome.mode)} size="sm" />
           <span>
             <b>Lightline</b>
@@ -62,7 +63,7 @@ export function Shell({ active, chrome, children, className }: { active: Section
       </aside>
 
       <header className="topbar">
-        <Link href="/dashboard" className="logo">
+        <Link href="/overview" className="logo">
           <Orb state={orbState(chrome.mode)} size="sm" />
           <b>Lightline</b>
         </Link>

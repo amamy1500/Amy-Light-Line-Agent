@@ -9,7 +9,7 @@ export async function POST(req: Request): Promise<Response> {
   const env = readEnv();
   const form = await req.formData();
   const token = form.get("token");
-  const inbox = new URL("/dashboard", env.publicBaseUrl);
+  const home = new URL("/overview", env.publicBaseUrl);
 
   if (typeof token !== "string" || !tokenMatches(token) || !env.operatorToken) {
     const login = new URL("/login", env.publicBaseUrl);
@@ -17,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
     return NextResponse.redirect(login, 303);
   }
 
-  const response = NextResponse.redirect(inbox, 303);
+  const response = NextResponse.redirect(home, 303);
   response.cookies.set(OPERATOR_COOKIE, operatorCookieValue(env.operatorToken), {
     httpOnly: true,
     secure: env.isProduction,

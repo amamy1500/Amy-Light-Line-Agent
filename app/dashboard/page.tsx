@@ -39,11 +39,13 @@ const VIEW_LABEL: Record<InboxView, string> = {
 };
 
 const FILTER_LABEL: Record<InboxFilter, string> = {
+  urgent: "Urgent",
   hot: "Ready to talk",
   site_visit: "Site visit",
   price: "Asked about price",
   business: "Business",
   returning: "Returning",
+  review: "Check what was said",
 };
 
 const SORT_LABEL: Record<InboxSort, string> = { priority: "Priority", newest: "Newest", oldest: "Oldest" };

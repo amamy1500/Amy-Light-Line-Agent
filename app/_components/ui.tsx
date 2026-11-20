@@ -38,6 +38,10 @@ const ICONS = {
   flame: "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.5 1 2.5 2.5 3-.5-3 0-5.5 0-8z",
   mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   inbox: "M4 13h4l1.5 2.5h5L16 13h4M5.2 5h13.6l1.2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z",
+  home: "M4 11l8-7 8 7M6 9.5V20h4v-6h4v6h4V9.5",
+  up: "M12 19V5M6 11l6-6 6 6",
+  down: "M12 5v14M6 13l6 6 6-6",
+  arrow: "M5 12h14M13 6l6 6-6 6",
 } as const;
 export type IconName = keyof typeof ICONS;
 

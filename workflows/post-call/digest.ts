@@ -2,6 +2,7 @@ import { enqueueJob, type ClaimedJob } from "@/lib/db/agent";
 import { DEFAULT_ALERTS } from "@/lib/business-rules/config";
 import { loadActiveConfig } from "@/lib/db/config";
 import type { Queryable } from "@/lib/db/migrate";
+import { localTimeToUtc } from "@/lib/telephony/hours";
 
 /**
  * The daily summary. Calls that looked like spam or left no details don't
@@ -10,29 +11,7 @@ import type { Queryable } from "@/lib/db/migrate";
  * in front of her by morning (docs/research/spam-screening.md).
  */
 
-
-/** The UTC instant of a local wall-clock time on a local date, in a time zone. */
-export function localTimeToUtc(date: string, time: string, timeZone: string): Date {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const [hh, mm] = time.split(":").map(Number) as [number, number];
-  const guess = Date.UTC(y, m - 1, d, hh, mm);
-  // The zone's offset at that moment, from the wall-clock time it shows.
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-      .formatToParts(new Date(guess))
-      .map((p) => [p.type, p.value]),
-  );
-  const shown = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
-  return new Date(guess - (shown - guess));
-}
+export { localTimeToUtc };
 
 /** The next summary time after `now`: today at `time` local (8:00 unless Amy changed it), or tomorrow if that has passed. */
 export function nextDigestAt(now: Date, timeZone: string, time = DEFAULT_ALERTS.dailySummaryTime): { at: Date; date: string } {

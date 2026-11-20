@@ -110,14 +110,17 @@ export type InboxView = "waiting" | "followed_up" | "won" | "lost" | "noise" | "
 export const INBOX_VIEWS: InboxView[] = ["waiting", "followed_up", "won", "lost", "noise", "all"];
 
 /** Quick filters that narrow any view. */
-export type InboxFilter = "hot" | "site_visit" | "price" | "business" | "returning";
-export const INBOX_FILTERS: InboxFilter[] = ["hot", "site_visit", "price", "business", "returning"];
+export type InboxFilter = "urgent" | "hot" | "site_visit" | "price" | "business" | "returning" | "review";
+export const INBOX_FILTERS: InboxFilter[] = ["urgent", "hot", "site_visit", "price", "business", "returning", "review"];
 
 export type InboxSort = "priority" | "newest" | "oldest";
 export const INBOX_SORTS: InboxSort[] = ["priority", "newest", "oldest"];
 
-/** Which leads each tab holds. `l` is the lead, `t` its open callback (if any). Fixed SQL, never user text. */
-const VIEW_WHERE: Record<InboxView, string> = {
+/**
+ * Which leads each tab holds. `l` is the lead, `t` its open callback (if any). Fixed SQL, never user text.
+ * The overview counts with the same fragments, so its numbers always match the tabs.
+ */
+export const VIEW_WHERE: Record<InboxView, string> = {
   waiting: "t.id is not null",
   followed_up: "t.id is null and l.state in ('attempted', 'connected', 'qualified', 'quoted', 'booked')",
   won: "l.state = 'won'",
@@ -128,11 +131,15 @@ const VIEW_WHERE: Record<InboxView, string> = {
 };
 
 const FILTER_WHERE: Record<InboxFilter, string> = {
+  // The assistant flagged the call mid-conversation (danger, a problem, a complaint, an official).
+  urgent: "exists (select 1 from public.outbox o where o.lead_id = l.id and o.kind = 'urgent')",
   hot: "l.intent = 'hot'",
   site_visit: "exists (select 1 from public.lead_fact_current f where f.lead_id = l.id and f.field = 'maps_visible' and f.value = 'no')",
   price: "coalesce((l.compliance -> 'summary' ->> 'priceAsked')::boolean, false)",
   business: "l.property_type = 'commercial'",
   returning: "l.customer_type = 'returning'",
+  // Calls whose transcript broke a rule (a price, a date, a promise): Amy reads what was said.
+  review: "l.needs_review",
 };
 
 const SORT_ORDER: Record<InboxSort, string> = {
@@ -213,6 +220,30 @@ export async function leadQueue(db: Queryable, opts: { businessId?: string | nul
               l.created_at desc
      limit $1`,
     [opts.limit ?? 50, opts.businessId ?? null],
+  );
+  return rows;
+}
+
+export interface QueueCard extends LeadCard {
+  /** The assistant flagged the call urgent mid-conversation. */
+  urgent: boolean;
+  /** When the callback was opened: how long the caller has been waiting. */
+  waitingSince: Date;
+}
+
+/**
+ * The overview's "Needs you now": open callbacks, urgent first, then the hottest, then whoever has
+ * waited longest (the inbox's priority order puts the newest first; here the clock matters most).
+ */
+export async function callbackQueue(db: Queryable, limit = 5): Promise<QueueCard[]> {
+  const { rows } = await db.query<QueueCard>(
+    `select c.*, tk.created_at as "waitingSince",
+            exists (select 1 from public.outbox o where o.lead_id = c.id and o.kind = 'urgent') as urgent
+       from (${CARD_SELECT} where t.id is not null) c
+       join public.task tk on tk.id = c."openTaskId"
+      order by urgent desc, (c.intent = 'hot') desc, tk.created_at asc
+      limit $1`,
+    [limit],
   );
   return rows;
 }

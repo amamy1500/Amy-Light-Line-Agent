@@ -50,3 +50,26 @@ export function isWithinRingWindow(now: Date, window: RingWindow): boolean {
   const t = localMinutes(now, window.timezone);
   return start < end ? t >= start && t < end : t >= start || t < end;
 }
+
+/** The UTC instant of a local wall-clock time ("HH:MM") on a local date ("YYYY-MM-DD"), in a time zone. */
+export function localTimeToUtc(date: string, time: string, timeZone: string): Date {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const [hh, mm] = time.split(":").map(Number) as [number, number];
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  // The zone's offset at that moment, from the wall-clock time it shows.
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+      .formatToParts(new Date(guess))
+      .map((p) => [p.type, p.value]),
+  );
+  const shown = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+  return new Date(guess - (shown - guess));
+}

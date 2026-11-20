@@ -5,23 +5,12 @@ import { Shell } from "@/app/_components/shell";
 import { Notice, Section, StatTile } from "@/app/_components/ui";
 import { parseBusinessConfig } from "@/lib/business-rules/config";
 import { primaryBusiness } from "@/lib/db/dashboard";
-import {
-  alertRecipients,
-  openIncidents,
-  recentEvents,
-  stuckAlerts,
-  stuckJobs,
-  systemLines,
-  toolErrors,
-  traffic,
-  unansweredQuestions,
-  type Traffic,
-} from "@/lib/db/system";
+import { recentEvents, traffic, unansweredQuestions, type Traffic } from "@/lib/db/system";
 import { isOperator } from "@/lib/server/auth";
 import { consoleChrome } from "@/lib/server/console";
 import { getDb } from "@/lib/server/db";
-import { readEnv } from "@/lib/server/env";
-import { isPlaceholderNumber, readinessChecks, type CheckState } from "@/lib/server/readiness";
+import { isPlaceholderNumber, type CheckState } from "@/lib/server/readiness";
+import { systemStatus } from "@/lib/server/system-status";
 import { formatUsPhone } from "@/lib/telephony/phone";
 
 export const dynamic = "force-dynamic";
@@ -88,33 +77,16 @@ export default async function SystemPage() {
     );
   }
   const config = parseBusinessConfig(business.config);
-  const [lines, recipients, day, week, incidents, alerts, jobs, tools, questions, events] = await Promise.all([
-    systemLines(db),
-    alertRecipients(db),
+  const [status, day, week, questions, events] = await Promise.all([
+    systemStatus(db, config),
     traffic(db, 24),
     traffic(db, 24 * 7),
-    openIncidents(db),
-    stuckAlerts(db),
-    stuckJobs(db),
-    toolErrors(db),
     unansweredQuestions(db),
     recentEvents(db),
   ]);
-  const env = readEnv();
-  const checks = readinessChecks({
-    env,
-    twilioFallbackUrl: process.env.TWILIO_FALLBACK_URL?.trim() || undefined,
-    lines: lines.map((l) => ({ e164: l.e164, ownerRingE164: l.ownerRingE164, ringOwner: l.ringOwner })),
-    aiMode: config.ai.mode,
-    agentId: config.ai.agentId,
-    alertContacts: {
-      sms: [...new Set(recipients.filter((r) => r.channel === "sms").map((r) => r.address))],
-      email: [...new Set(recipients.filter((r) => r.channel === "email").map((r) => r.address))],
-    },
-  });
-  const missing = checks.filter((c) => c.state === "missing").length;
-  const toCheck = checks.filter((c) => c.state === "warn").length;
-  const problems = incidents.length + alerts.length + jobs.length + tools.length;
+  const { env, lines, recipients, checks, incidents, alerts, jobs, tools, problems } = status;
+  const missing = status.missing.length;
+  const toCheck = status.toCheck.length;
   const when = (d: Date) =>
     new Date(d).toLocaleString("en-US", { timeZone: config.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
