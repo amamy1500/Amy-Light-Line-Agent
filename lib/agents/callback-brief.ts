@@ -112,6 +112,11 @@ export function callbackBrief(detail: LeadDetail, owner: string, company: string
       ? `They'd like it ${card.timing ?? "by a certain date"}. Nothing was promised: check the schedule before you commit.`
       : null,
     summary?.humanRequested ? `They asked to talk with ${owner} directly.` : null,
+    summary?.messageTaken
+      ? card.compliance.recordingDeclined
+        ? "They left a message. They asked not to be recorded, so it's only in the notes."
+        : "They left a message. Listen to the recording for their exact words."
+      : null,
     card.compliance.recordingDeclined ? "They asked not to be recorded, so there's no transcript." : null,
     card.customerType === "returning" ? "Returning customer." : null,
   ].filter((line): line is string => Boolean(line));

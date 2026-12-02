@@ -12,7 +12,7 @@ import { renderAlert } from "@/lib/server/alerts";
 import { ingestPostCall } from "@/lib/server/post-call-webhook";
 import { handleAgentEnded, handleInbound, handleScreenCaller, handleStatus, type VoiceDeps } from "@/lib/server/voice";
 import { callbackBridgeTwiml, ringOwnerTwiml, voiceUrls } from "@/lib/telephony";
-import { gateReason, passedGate } from "@/lib/telephony/screening";
+import { gateReason, isHiddenCaller, passedGate } from "@/lib/telephony/screening";
 import { localTimeToUtc, nextDigestAt, processDigest } from "@/workflows/post-call/digest";
 import { runDueJobs } from "@/workflows/post-call/runner";
 
@@ -58,8 +58,8 @@ const transcript = (call: string, twiml: string, said: string[]) =>
     },
   });
 const callRow = async (call: string) =>
-  (await db.query<{ screened: string | null; stir_verstat: string | null }>(
-    "select screened, stir_verstat from public.call where twilio_call_sid = $1",
+  (await db.query<{ screened: string | null; stir_verstat: string | null; from_e164: string | null }>(
+    "select screened, stir_verstat, from_e164 from public.call where twilio_call_sid = $1",
     [call],
   )).rows[0];
 
@@ -107,6 +107,10 @@ describe("who has to say yes first (pure)", () => {
   it("gates hidden numbers, failed caller-ID checks and flagged numbers, nobody else", () => {
     const gate = (from: string, stirVerstat?: string, autoBlocked = false) => gateReason({ from, stirVerstat, autoBlocked });
     expect(gate("+266696687")).toBe("hidden_number");
+    expect(isHiddenCaller("+266696687")).toBe(true);
+    expect(isHiddenCaller("Anonymous")).toBe(true);
+    expect(isHiddenCaller(null)).toBe(true);
+    expect(isHiddenCaller("+15125550123")).toBe(false);
     expect(gate("anonymous")).toBe("hidden_number");
     expect(gate("")).toBe("hidden_number");
     expect(gate("+15125550123", "TN-Validation-Failed-B")).toBe("caller_id_failed");
@@ -139,7 +143,10 @@ describe("the gate on a live call", () => {
     const call = sid();
     const twiml = await handleScreenCaller({ CallSid: call, From: "+266696687", To: LINE, SpeechResult: "yes", StirVerstat: "No-TN-Validation" }, voice());
     expect(twiml).toContain("<Connect");
-    expect(await callRow(call)).toMatchObject({ screened: "passed", stir_verstat: "No-TN-Validation" });
+    // Twilio's placeholder is not a number: stored as unknown, so the assistant asks for one and hidden
+    // callers never merge into one lead (policy 5.6).
+    expect(await callRow(call)).toMatchObject({ screened: "passed", stir_verstat: "No-TN-Validation", from_e164: null });
+    expect(twiml).toContain('name="caller_number" value="unknown"');
   });
 
   it("silence never hangs up: the caller can leave a message", async () => {

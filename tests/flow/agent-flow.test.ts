@@ -3,7 +3,7 @@ import { VendorCircuit } from "@/lib/agents/circuit";
 import { simulatorConnector, type AgentConnector } from "@/lib/agents/connector";
 import { scanConversation } from "@/lib/agents/compliance";
 import { runTool, type GatewayDeps } from "@/lib/agents/gateway";
-import { NO_TRANSFER_LINE } from "@/lib/agents/lines";
+import { NO_TRANSFER_LINE, VOICEMAIL_OFFER } from "@/lib/agents/lines";
 import { parseBusinessConfig } from "@/lib/business-rules/config";
 import { claimPendingAlerts, requeueLeadEmails, seedChristmasLightGuys, type PendingAlert, type Queryable } from "@/lib/db";
 import { getCallContext } from "@/lib/db/agent";
@@ -287,6 +287,8 @@ describe("failure paths never lose the caller", () => {
       expect(result.body).toMatchObject({ ok: false, transferring: false });
       const instruction = String(result.body.instruction);
       expect(instruction).toContain(`Say: "${NO_TRANSFER_LINE}"`);
+      // A caller who won't go through the details can leave a message instead (policy 5.6).
+      expect(instruction).toContain(`offer once: "${VOICEMAIL_OFFER}"`);
       expect(NO_TRANSFER_LINE).not.toMatch(/Amy|Josh|minute|today|tonight/i); // names no one, promises no time
       expect(scanConversation([{ role: "agent", text: NO_TRANSFER_LINE }]).violations).toEqual([]);
       expect(handoffs).not.toContain(call);

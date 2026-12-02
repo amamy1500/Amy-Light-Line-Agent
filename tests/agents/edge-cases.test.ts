@@ -112,7 +112,7 @@ describe("phone-line platform settings (§2 of the research)", () => {
   });
 
   it("can wait when asked to hold on, and listens for the company's names and approved towns", () => {
-    expect(spec.conversationConfig.agent?.prompt?.builtInTools?.skipTurn).toMatchObject({ params: { systemToolType: "skip_turn" } });
+    expect(spec.conversationConfig.agent?.prompt?.builtInTools?.skipTurn).toMatchObject({ params: { systemToolType: "skip_turn", waitTimeoutSecs: 12 } });
     expect(asrKeywords(config)).toEqual(expect.arrayContaining(["The Christmas Light Guys", "Light Guys", "Lakeway", "Bee Cave"]));
     expect(asrKeywords(christmasLightGuysConfig())).not.toContain("Lakeway"); // a draft area is never a keyword
     expect(spec.conversationConfig.asr?.keywords).toEqual(asrKeywords(config));

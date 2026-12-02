@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scanConversation, type Turn, type ViolationCode } from "@/lib/agents/compliance";
+import { VOICEMAIL_CLOSE, VOICEMAIL_GO_AHEAD, VOICEMAIL_OFFER } from "@/lib/agents/lines";
 
 const agent = (text: string): Turn => ({ role: "agent", text });
 const caller = (text: string): Turn => ({ role: "caller", text });
@@ -84,8 +85,22 @@ describe("compliance scan", () => {
       dateRequested: true,
       availabilityPromised: false,
       humanRequested: true,
+      messageTaken: false,
     });
     expect(report.signals.map((s) => s.code)).toContain("discount_asked");
+  });
+
+  it("counts a message only when the assistant invited one, never a caller's or a robocall's words (policy 5.6)", () => {
+    const invited = scanConversation([caller("Hi, can I just leave a voicemail?"), agent(VOICEMAIL_GO_AHEAD), caller("This is Linda, about the")]);
+    expect(invited.summary.messageTaken).toBe(true);
+    expect(invited.violations).toEqual([]);
+    // The offer alone isn't a message: the caller may say no.
+    expect(scanConversation([caller("Just have someone call me."), agent(VOICEMAIL_OFFER), caller("No, forget it.")]).summary.messageTaken).toBe(false);
+    // A robocall asking to leave a message, and the assistant's "take a message" deflections, don't count.
+    expect(scanConversation([caller("Please leave a message after the tone, or call us back at your convenience.")]).summary.messageTaken).toBe(false);
+    expect(scanConversation([agent("I can't share that, but I'm happy to take a message.")]).summary.messageTaken).toBe(false);
+    // The close never reads as a promised time.
+    expect(scanConversation([agent(VOICEMAIL_CLOSE)]).violations).toEqual([]);
   });
 
   it("points every finding at its turn and quotes the sentence", () => {

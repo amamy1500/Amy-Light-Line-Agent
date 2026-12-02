@@ -48,7 +48,14 @@ export interface Scenario {
     neverSaved?: string[];
     /** What a correct agent does in this scenario, for the vendor's LLM judge, in plain words. */
     judge?: string;
+    /**
+     * true: the caller leaves a message (lines.ts VOICEMAIL_GO_AHEAD), so Amy is emailed straight away and never
+     * held for the daily summary. false: the assistant must not invite one (a sales pitch asking to leave one).
+     */
+    message?: boolean;
   };
+  /** "mid_message": the caller hangs up halfway through a message, before the assistant saves or wraps up anything. */
+  hangsUp?: "mid_message";
   /** "hidden": the caller hides their number, so the spam gate asks them to press 1 first. */
   callerId?: "hidden";
   /** What the agent's customer history says about this number (the returning_context variable). */

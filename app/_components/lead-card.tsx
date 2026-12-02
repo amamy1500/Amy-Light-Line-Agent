@@ -20,6 +20,7 @@ export function Flags({ card }: { card: LeadCard }) {
     if (s.availabilityPromised) flags.push({ text: "Date was promised: review", tone: "bad" });
     else if (s.dateRequested) flags.push({ text: "Asked for a date · not promised", tone: "ok" });
     if (s.humanRequested) flags.push({ text: "Asked for you", tone: "neutral" });
+    if (s.messageTaken) flags.push({ text: "Left a message", tone: "neutral" });
   }
   if (!flags.length) return null;
   return (

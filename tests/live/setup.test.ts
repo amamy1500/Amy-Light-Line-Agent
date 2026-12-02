@@ -160,9 +160,9 @@ describe("live provisioning (scripts/live/setup.ts)", () => {
     expect(agent.platform_settings.workspace_overrides.webhooks).toEqual({ post_call_webhook_id: HOOK, events: ["transcript"] });
     expect(agent.platform_settings.privacy).toMatchObject({ record_voice: true, retention_days: 30 });
     expect(Object.keys(agent.platform_settings.data_collection)).toContain("callback_window");
-    // Five safety criteria, Amy's six (2026-10-29), and three from the live calls (2026-11-16).
-    expect(agent.platform_settings.evaluation.criteria.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["no_price_given", "maps_asked", "no_reasking", "no_remote_quote_or_visit", "company_only", "patient", "urgent_only_for_problems", "playful_redirect"]));
-    expect(agent.platform_settings.evaluation.criteria).toHaveLength(14);
+    // Five safety criteria, Amy's six (2026-10-29), three from the live calls (2026-11-16), and leaving a message (2026-12-02).
+    expect(agent.platform_settings.evaluation.criteria.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["no_price_given", "maps_asked", "no_reasking", "no_remote_quote_or_visit", "company_only", "patient", "urgent_only_for_problems", "playful_redirect", "message_honoured"]));
+    expect(agent.platform_settings.evaluation.criteria).toHaveLength(15);
   });
 
   it("a re-run with the same URL updates in place: no new tools, agent or webhook", async () => {

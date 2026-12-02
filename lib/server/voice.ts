@@ -62,7 +62,7 @@ import {
   type LineConfig,
 } from "@/lib/telephony";
 import { findBlock, recordBlockHit, recordCallerCheck } from "@/lib/db/screening";
-import { gateReason, passedGate } from "@/lib/telephony/screening";
+import { gateReason, isHiddenCaller, passedGate } from "@/lib/telephony/screening";
 import type { TwilioParams } from "./twilio-request";
 
 export interface VoiceDeps {
@@ -270,13 +270,15 @@ async function capacity(line: LineRow, deps: VoiceDeps) {
 
 
 /**
- * The caller's number, or null when a forward replaced it with one of our own
- * numbers: every forwarded caller would then share one phone number, merge
- * into one lead and hear each other's history.
+ * The caller's number, or null when there is no real one: a hidden number
+ * (Twilio sends a placeholder such as +266696687), or a forward that replaced
+ * it with one of our own numbers. Either way every such caller would share one
+ * phone number, merge into one lead and hear each other's history, and the
+ * assistant, told the number was known, would never ask for one.
  */
 async function callerNumberFor(p: TwilioParams, deps: VoiceDeps): Promise<string | null> {
   const from = p.From?.trim() || null;
-  if (!from) return null;
+  if (!from || isHiddenCaller(from)) return null;
   const normalized = normalizeUsPhone(from);
   if (normalized && normalized === normalizeUsPhone(p.ForwardedFrom)) return null;
   if (await findLineByNumber(deps.db, normalized ?? from)) return null;

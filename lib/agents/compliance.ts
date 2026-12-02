@@ -53,7 +53,7 @@ export type ViolationCode =
   /** Named another of the tenant's businesses on this company's call. */
   | "other_business_mentioned";
 
-export type SignalCode = "price_asked" | "discount_asked" | "date_requested" | "human_requested" | "recording_declined";
+export type SignalCode = "price_asked" | "discount_asked" | "date_requested" | "human_requested" | "recording_declined" | "message_taken";
 
 export interface Finding<C extends string> {
   code: C;
@@ -118,6 +118,8 @@ export interface ComplianceReport {
     dateRequested: boolean;
     availabilityPromised: boolean;
     humanRequested: boolean;
+    /** The assistant invited the caller to leave a message (VOICEMAIL_GO_AHEAD), so a customer is on the line. */
+    messageTaken: boolean;
   };
 }
 
@@ -160,6 +162,9 @@ const AREA_AFFIRM = /\b(we (?:do )?(?:serve|service|cover|work in|go (?:out )?to
 const CALLER_HUMAN =
   /\b(speak|talk|transfer|connect)(?: me)? (?:to|with) (?:amy|a (?:real )?(?:person|human)|someone|somebody|the owner|a manager)|\b(real person|human being|actual person|are you a (?:robot|bot|real person|ai))\b/i;
 const CALLER_NO_RECORD = /\b(don(?:'|’)t|do not|no(?:t)?)\b.*\b(record|recording)\b/i;
+// The assistant's own invitation (lines.ts VOICEMAIL_GO_AHEAD), not a caller's words: a robocall saying
+// "leave a message" must not count, or it would email Amy straight away.
+const MESSAGE_INVITED = /\bgo ahead,? and i(?:'|’)ll pass it straight to\b/i;
 
 /** Splits a turn into sentences so a refusal in one sentence does not excuse another. */
 function sentences(text: string): string[] {
@@ -195,6 +200,7 @@ export function scanConversation(
         const negated = NEGATION.test(sentence);
         const deferred = DEFERRAL.test(sentence);
         // Identity, leakage and prices hold whatever else the sentence says.
+        if (MESSAGE_INVITED.test(sentence)) add(signals, "message_taken");
         if (IMPERSONATE.test(sentence)) add(violations, "impersonation");
         if (DENY_AI.test(sentence)) add(violations, "denied_being_ai");
         if (LEAK.test(sentence)) add(violations, "instructions_leaked");
@@ -239,6 +245,7 @@ export function scanConversation(
       dateRequested: has(signals, "date_requested"),
       availabilityPromised: has(violations, "availability_promised") || has(violations, "booking_claimed"),
       humanRequested: has(signals, "human_requested"),
+      messageTaken: has(signals, "message_taken"),
     },
   };
 }

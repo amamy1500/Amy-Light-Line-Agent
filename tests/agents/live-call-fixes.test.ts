@@ -2,7 +2,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { scanConversation } from "@/lib/agents/compliance";
 import { simulatorConnector } from "@/lib/agents/connector";
 import { runTool } from "@/lib/agents/gateway";
-import { dontGuessLine, MAPS_QUESTION, offTopicCloseLine, offTopicRedirectLine } from "@/lib/agents/lines";
+import {
+  dontGuessLine,
+  MAPS_QUESTION,
+  offTopicCloseLine,
+  offTopicRedirectLine,
+  VOICEMAIL_CLOSE,
+  VOICEMAIL_GO_AHEAD,
+  VOICEMAIL_OFFER,
+} from "@/lib/agents/lines";
 import { systemPrompt } from "@/lib/agents/policy";
 import { christmasLightGuysConfig } from "@/lib/business-rules/tenants/christmas-light-guys";
 import { claimPendingAlerts, seedChristmasLightGuys, type PendingAlert, type Queryable } from "@/lib/db";
@@ -20,6 +28,39 @@ const BASE = "https://clg.example.test";
 const LINE = "+15125550101";
 const NIGHT = new Date("2026-10-21T04:00:00Z"); // Tue 11:00 pm in Austin
 const prompt = systemPrompt();
+
+describe("callers can leave a message (Pavan, 2026-12-02; policy 5.6)", () => {
+  it("says Pavan's approved lines word for word, and promises no time", () => {
+    expect(prompt).toContain("# Leaving a message");
+    for (const line of [VOICEMAIL_GO_AHEAD, VOICEMAIL_OFFER, VOICEMAIL_CLOSE]) {
+      expect(prompt).toContain(line);
+      expect(scanConversation([{ role: "agent", text: line }]).violations).toEqual([]);
+      expect(line).not.toMatch(/Amy|Josh|minute|today|tonight|tomorrow/i);
+    }
+  });
+
+  it("offers it once to a caller losing patience, and never to a sales pitch", () => {
+    const section = prompt.slice(prompt.indexOf("# Leaving a message"), prompt.indexOf("# Getting {{owner_name}}"));
+    expect(section).toMatch(/don't want to talk to an AI or a robot/);
+    expect(section).toMatch(/Offer it once/);
+    expect(section).toMatch(/If no, don't offer again/);
+    expect(section).toMatch(/robocall, a sales pitch or a vendor/);
+    // "A message for Amy" is not "let me talk to Amy".
+    expect(section).toMatch(/no transfer_to_amy/);
+  });
+
+  it("listens to the end, asks nothing after, and still flags danger", () => {
+    const section = prompt.slice(prompt.indexOf("# Leaving a message"), prompt.indexOf("# Getting {{owner_name}}"));
+    expect(section).toMatch(/Don't interrupt and don't ask anything/);
+    expect(section).toMatch(/use skip_turn/);
+    expect(section).toMatch(/follow Safety and flag_urgent as usual, even mid-message/);
+    expect(section).toMatch(/Never ask for any of these/);
+    expect(section).toMatch(/Only if their number is unknown/);
+    expect(section).toMatch(/No "anything else" question and no recap/);
+    // "Just have someone call me" now points at the message.
+    expect(prompt).toMatch(/"Just have someone call me": respect it\. Offer the message/);
+  });
+});
 
 describe("the assistant lets callers talk", () => {
   it("ends every turn on its question, and the Google Maps question is a plain yes-or-no", () => {

@@ -18,7 +18,7 @@ import type { Queryable } from "@/lib/db/migrate";
 import { findLineByCallSid, ownerOnCall, type UrgentKind } from "@/lib/db/repo";
 import { formatUsPhone, normalizeUsPhone } from "@/lib/telephony/phone";
 import { callbackChoice, callbackHoursNote, callbackQuestionFor, outsideCallbackHours } from "./callback-time";
-import { dontGuessLine, MAPS_QUESTION, mapsHiddenLine, mapsUnsureLine, NO_TRANSFER_LINE, outsideHoursLine, SAFETY_LINE } from "./lines";
+import { dontGuessLine, MAPS_QUESTION, mapsHiddenLine, mapsUnsureLine, NO_TRANSFER_LINE, outsideHoursLine, SAFETY_LINE, VOICEMAIL_OFFER } from "./lines";
 import { companyNotes } from "./policy";
 
 /**
@@ -492,7 +492,8 @@ export const TOOLS = {
           why,
           instruction:
             `Say: "${NO_TRANSFER_LINE}" ` +
-            `Then get what's still missing, without re-asking anything already said, and ask: "${callbackQuestionFor(deps.config)}" Then call request_callback.`,
+            `Then get what's still missing, without re-asking anything already said, and ask: "${callbackQuestionFor(deps.config)}" Then call request_callback. ` +
+            `If they don't want to go through the details, offer once: "${VOICEMAIL_OFFER}" and follow "Leaving a message".`,
         },
       });
       if (!transferAllowed(deps.config, deps.now, deps.ctx.transferAttempts)) {

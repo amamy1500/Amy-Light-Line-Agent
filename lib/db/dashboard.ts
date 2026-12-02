@@ -65,7 +65,7 @@ export interface LeadCard {
   summary: string | null;
   needsReview: boolean;
   compliance: {
-    summary?: { priceAsked: boolean; priceStated: boolean; dateRequested: boolean; availabilityPromised: boolean; humanRequested: boolean };
+    summary?: { priceAsked: boolean; priceStated: boolean; dateRequested: boolean; availabilityPromised: boolean; humanRequested: boolean; messageTaken?: boolean };
     captured?: FactField[];
     missing?: FactField[];
     intentReasons?: string[];

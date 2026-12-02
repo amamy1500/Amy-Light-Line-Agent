@@ -176,12 +176,16 @@ export function buildAgentRequest(
           toolIds,
           builtInTools: {
             endCall: { type: "system", name: "end_call", description: "End the call after finish_call and a goodbye.", params: { systemToolType: "end_call" } },
-            // "Hold on, let me get a pen": wait instead of re-prompting (A2).
+            // "Hold on, let me get a pen": wait instead of re-prompting (A2). Also the pauses in a message
+            // (policy 5.6): after 12 s of silence the agent checks in, so a caller who finished a message
+            // without saying "that's it" still gets the close, rather than silence until the 60 s hang-up
+            // (the silence timer is paused while it waits; docs: system-tools/skip-turn).
             skipTurn: {
               type: "system",
               name: "skip_turn",
-              description: "Use when the caller asks you to wait (\"hold on\", \"one sec\"). Stay quiet until they speak again.",
-              params: { systemToolType: "skip_turn" },
+              description:
+                "Use when the caller asks you to wait (\"hold on\", \"one sec\"), or pauses in the middle of leaving a message. Stay quiet until they speak again.",
+              params: { systemToolType: "skip_turn", waitTimeoutSecs: 12 },
             },
             ...(spanish
               ? {

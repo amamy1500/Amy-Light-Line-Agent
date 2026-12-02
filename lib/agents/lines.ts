@@ -14,6 +14,22 @@ export const NO_TRANSFER_LINE =
   "I'm sorry, I can't put you through directly from here. If you can stay with me for just a couple of moments, I'll take your details, and someone from our team will call you back as soon as they can. We really appreciate your patience. You're a valued customer, and your call matters to us.";
 
 /**
+ * A caller who asks to leave a voicemail or a message, or says yes when it's offered (Pavan, 2026-12-02).
+ * The post-call scan looks for this line: once it's said, the call always emails Amy straight away, even if
+ * the caller hangs up mid-message (lib/agents/compliance.ts, messageTaken).
+ */
+export const VOICEMAIL_GO_AHEAD = "Of course. Go ahead, and I'll pass it straight to our team.";
+
+/**
+ * Offered once to a caller losing patience with the assistant: they don't want to talk to an AI, they're
+ * annoyed by the questions, they're in a hurry, or "just have someone call me" (Pavan, 2026-12-02).
+ */
+export const VOICEMAIL_OFFER = "No problem. Would you like to leave a message for our team instead? I'll pass it straight along.";
+
+/** After the message: no questions, no recap, then the goodbye (Pavan, 2026-12-02). Promises no time. */
+export const VOICEMAIL_CLOSE = "Got it. Our team will get your message and call you back as soon as they can.";
+
+/**
  * The Spanish greeting, used once a native speaker has checked these words
  * (Settings → Safety & languages). The disclosures are the same three as in
  * English (docs/research/legal-compliance.md §2.2).

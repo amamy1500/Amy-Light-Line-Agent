@@ -265,6 +265,8 @@ export async function processPostCall(
         dateRequested: acc.dateRequested || k.summary.dateRequested,
         availabilityPromised: acc.availabilityPromised || k.summary.availabilityPromised,
         humanRequested: acc.humanRequested || k.summary.humanRequested,
+        // Older stored scans predate it.
+        messageTaken: acc.messageTaken || Boolean(k.summary.messageTaken),
       }),
       scanned.summary,
     ),
@@ -350,6 +352,8 @@ export async function processPostCall(
     report.summary.priceAsked ||
     report.summary.dateRequested ||
     report.summary.humanRequested ||
+    // The assistant invited a message: a customer, even one who hung up halfway through it.
+    report.summary.messageTaken ||
     bundle.transferred;
   // Amy's settings (Settings → Alerts, Spam): she can turn holding off, and change when a number gets flagged.
   const settings = (await loadActiveConfig(db, bundle.businessId))?.config;

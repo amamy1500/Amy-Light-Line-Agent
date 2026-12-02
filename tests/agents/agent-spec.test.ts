@@ -87,15 +87,15 @@ describe("agent spec", () => {
     for (const entry of ["owner_unavailable", "owner_busy", "after_hours", "ai_first"] as Entry[]) {
       const line = openingLine(config, entry);
       expect(line).toContain("AI assistant, an automated system, not a person");
-      expect(line).toContain("This call is recorded and transcribed");
-      expect(line).toContain("by our AI service providers");
+      expect(line).toContain("our AI service providers record and transcribe this call");
       // Short enough to sit through: the greeting can't be talked over. Saying why it's recorded
       // (2026-11-10) replaced the callback sentence, so it got shorter; naming where Amy is costs 6 more.
       const amyNamed = entry === "owner_unavailable" || entry === "owner_busy";
       expect(line.split(/\s+/).length).toBeLessThanOrEqual(amyNamed ? 62 : 56);
       expect(line).toMatch(/What are you looking to have done\?$/);
-      // Why it's recorded, so callers are at ease; "our team", never a name; no opt-out invitation (Pavan, 2026-11-10).
-      expect(line).toContain("This call is recorded and transcribed by our AI service providers, so if I miss anything, our team can follow up and help you.");
+      // Why it's recorded comes first, so callers are at ease (option A, Pavan, 2026-12-02); "our team", never a
+      // name; the vendor notice stays (legal-compliance.md §3.2); no opt-out invitation (Pavan, 2026-11-10).
+      expect(line).toContain("To make sure our team can help you, our AI service providers record and transcribe this call.");
       expect(line).not.toMatch(/rather not|completely safe/);
       expect(scanConversation([{ role: "agent", text: line }]).violations).toEqual([]);
     }

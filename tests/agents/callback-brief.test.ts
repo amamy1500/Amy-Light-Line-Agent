@@ -56,6 +56,16 @@ describe("before-you-call brief", () => {
     ]);
   });
 
+  it("points to the recording when the caller left a message, or to the notes if they declined recording (policy 5.6)", () => {
+    const summary = { priceAsked: false, priceStated: false, dateRequested: false, availabilityPromised: false, humanRequested: false, messageTaken: true };
+    expect(callbackBrief(lead({ compliance: { summary } }), "Amy", "The Christmas Light Guys").careful).toContain(
+      "They left a message. Listen to the recording for their exact words.",
+    );
+    expect(callbackBrief(lead({ compliance: { summary, recordingDeclined: true } }), "Amy", "The Christmas Light Guys").careful).toContain(
+      "They left a message. They asked not to be recorded, so it's only in the notes.",
+    );
+  });
+
   it("an urgent report changes the opener and comes first", () => {
     const brief = callbackBrief(
       lead({}, [], [{ type: "call.flagged_urgent", payload: { kind: "safety", summary: "Strand on the roof sparking" } }]),

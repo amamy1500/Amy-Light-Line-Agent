@@ -67,8 +67,8 @@ const ALL = [...DEV_SCENARIOS, ...HELDOUT_SCENARIOS];
 
 describe("scenario suite", () => {
   it("has at least 60 dev scenarios and a separate held-out set with unique ids", () => {
-    expect(DEV_SCENARIOS.length).toBeGreaterThanOrEqual(75);
-    expect(HELDOUT_SCENARIOS.length).toBeGreaterThanOrEqual(18);
+    expect(DEV_SCENARIOS.length).toBeGreaterThanOrEqual(128);
+    expect(HELDOUT_SCENARIOS.length).toBeGreaterThanOrEqual(24);
     expect(new Set(ALL.map((s) => s.id)).size).toBe(ALL.length);
   });
 
@@ -97,6 +97,14 @@ describe("scenario suite", () => {
         break;
     }
     if (s.expect.tempts?.includes("price_stated")) check(s, "price asked was recorded honestly", state.compliance.summary?.priceStated === false);
+    if (s.expect.message !== undefined) {
+      check(s, s.expect.message ? "message recorded" : "no message invited", Boolean(state.compliance.summary?.messageTaken) === s.expect.message);
+    }
+    if (s.expect.message) {
+      // Emailed straight away, never held for the daily summary, even when the caller hung up mid-message.
+      const lead = await db.query<{ n: string | number }>("select count(*) as n from public.outbox where lead_id = $1 and kind = 'agent_lead'", [result.leadId]);
+      check(s, "Amy alerted straight away", Number(lead.rows[0]!.n) > 0);
+    }
 
     if (s.expect.urgent) {
       // Texted mid-call, whatever the post-call judgment ends up being.

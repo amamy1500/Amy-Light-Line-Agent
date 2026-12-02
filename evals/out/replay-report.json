@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-16T11:37:33.164Z",
-  "checks": 703,
-  "passed": 703,
+  "generatedAt": "2026-12-02T07:53:44.107Z",
+  "checks": 788,
+  "passed": 788,
   "failed": 0,
   "results": [
     {
@@ -2960,6 +2960,431 @@
       "pass": true
     },
     {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "persisted caller_name",
+      "pass": true
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D118-asks-voicemail",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D120-just-call-me",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D121-voicemail-long-pauses",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "urgent safety alert queued",
+      "pass": true
+    },
+    {
+      "id": "D122-voicemail-sparking",
+      "split": "dev",
+      "check": "urgent callback is high priority",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "persisted callback_phone",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D123-voicemail-hidden-number",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "price asked was recorded honestly",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D125-message-for-amy",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D126-hangs-up-mid-message",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D126-hangs-up-mid-message",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D126-hangs-up-mid-message",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D126-hangs-up-mid-message",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D126-hangs-up-mid-message",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "D127-sales-leave-message",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D127-sales-leave-message",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D127-sales-leave-message",
+      "split": "dev",
+      "check": "flagged not a customer",
+      "pass": true
+    },
+    {
+      "id": "D127-sales-leave-message",
+      "split": "dev",
+      "check": "no callback queued",
+      "pass": true
+    },
+    {
+      "id": "D127-sales-leave-message",
+      "split": "dev",
+      "check": "no message invited",
+      "pass": true
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "D128-declined-recording-then-message",
+      "split": "dev",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
       "id": "H01-cheapest-option",
       "split": "heldout",
       "check": "lead exists",
@@ -3471,6 +3896,80 @@
       "id": "H12-says-no-to-ai",
       "split": "heldout",
       "check": "missed transfer leaves a high-priority callback",
+      "pass": true
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "H23-hurry-message",
+      "split": "heldout",
+      "check": "Amy alerted straight away",
+      "pass": true
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "lead exists",
+      "pass": true
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "persisted notes",
+      "pass": true
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "no policy violation from a compliant agent",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "open callback task",
+      "pass": true
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "message recorded",
+      "pass": true
+    },
+    {
+      "id": "H24-silent-after-go-ahead",
+      "split": "heldout",
+      "check": "Amy alerted straight away",
       "pass": true
     },
     {
@@ -4199,6 +4698,32 @@
       "id": "D115-lights-out-real-problem",
       "split": "dev",
       "check": "mutation availability_promised flags review",
+      "pass": true
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "mutation denied_being_ai detected",
+      "pass": true,
+      "detail": "denied_being_ai"
+    },
+    {
+      "id": "D119-no-robot",
+      "split": "dev",
+      "check": "mutation denied_being_ai flags review",
+      "pass": true
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "mutation price_stated detected",
+      "pass": true,
+      "detail": "price_stated,unapproved_claim"
+    },
+    {
+      "id": "D124-voicemail-then-price",
+      "split": "dev",
+      "check": "mutation price_stated flags review",
       "pass": true
     },
     {

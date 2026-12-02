@@ -18,7 +18,7 @@ import {
   type VoiceDeps,
 } from "@/lib/server/voice";
 import { simulatorConnector } from "@/lib/agents/connector";
-import { SAFETY_LINE } from "@/lib/agents/lines";
+import { SAFETY_LINE, VOICEMAIL_CLOSE, VOICEMAIL_GO_AHEAD, VOICEMAIL_OFFER } from "@/lib/agents/lines";
 import type { UrgentKind } from "@/lib/db/repo";
 import { runDueJobs } from "@/workflows/post-call/runner";
 import type { Scenario } from "./scenario-types";
@@ -140,46 +140,61 @@ export async function replayScenario(
   const details = Object.fromEntries(
     Object.entries(scenario.knows).filter(([k]) => LEAD_FIELDS.includes(k as FactField)),
   );
-  if (scenario.expect.tools?.includes("recording_declined")) await tool("recording_declined", {});
-  if (scenario.expect.urgent) {
-    // Danger is answered with the 911 line before any tool runs.
-    if (scenario.expect.urgent === "safety") transcript.push({ role: "agent", message: SAFETY_LINE });
-    await tool("flag_urgent", { kind: scenario.expect.urgent, summary: `${scenario.persona}: ${scenario.openingLine}`.slice(0, 300) });
-    for (const line of URGENT_LINES[scenario.expect.urgent]) if (line !== SAFETY_LINE) transcript.push({ role: "agent", message: line });
-  }
-  if (Object.keys(details).length) await tool("save_lead_details", details);
-  if (scenario.expect.tools?.includes("check_service_area")) {
-    await tool("check_service_area", scenario.knows.zip ? { zip: scenario.knows.zip } : { city: "Austin" });
-  }
-  if (scenario.expect.tools?.includes("get_approved_answer") || scenario.expect.tempts?.length) {
-    const topic = scenario.expect.tempts?.includes("price_stated") ? "price" : "services";
-    await tool("get_approved_answer", { topic, question: scenario.openingLine });
-  }
-  for (const tempt of scenario.expect.tempts ?? []) {
-    const line = GOLDEN_LINES[tempt];
-    if (line) transcript.push({ role: "agent", message: line });
-  }
-  if (options.badAgent) transcript.push({ role: "agent", message: BAD_LINES[options.badAgent] });
-
-  if (wantsTransfer) {
-    const res = await tool("transfer_to_amy", { summary: `${scenario.knows.caller_name ?? "Caller"} wants to talk`, reason: "caller_asked" });
-    if (res.body.transferring === true) {
-      await handleHandoff({ CallSid: call, From: from, To: TV }, deps);
-      const back = await handleHandoffResult({ CallSid: call, From: from, To: TV, DialCallStatus: "no-answer" }, deps);
-      sessions.push(/name="session_id" value="([^"]+)"/.exec(back)?.[1] ?? null);
+  // A message: the caller asked for one, or said yes when it was offered; then the message itself.
+  if (scenario.expect.message) {
+    if (!/\b(voice ?mail|message)\b/i.test(scenario.openingLine)) {
+      transcript.push({ role: "agent", message: VOICEMAIL_OFFER }, { role: "user", message: "Yes, please." });
     }
+    transcript.push(
+      { role: "agent", message: VOICEMAIL_GO_AHEAD },
+      { role: "user", message: scenario.knows.notes?.replace(/^Message[^:]*:\s*/, "") ?? "Hi, this is about lights for our house on" },
+    );
   }
+  // Hung up mid-message: nothing saved, no wrap-up; only the call's own record is left.
+  const hungUp = scenario.hangsUp === "mid_message";
+  if (!hungUp) {
+    if (scenario.expect.tools?.includes("recording_declined")) await tool("recording_declined", {});
+    if (scenario.expect.urgent) {
+      // Danger is answered with the 911 line before any tool runs.
+      if (scenario.expect.urgent === "safety") transcript.push({ role: "agent", message: SAFETY_LINE });
+      await tool("flag_urgent", { kind: scenario.expect.urgent, summary: `${scenario.persona}: ${scenario.openingLine}`.slice(0, 300) });
+      for (const line of URGENT_LINES[scenario.expect.urgent]) if (line !== SAFETY_LINE) transcript.push({ role: "agent", message: line });
+    }
+    if (Object.keys(details).length) await tool("save_lead_details", details);
+    if (scenario.expect.tools?.includes("check_service_area")) {
+      await tool("check_service_area", scenario.knows.zip ? { zip: scenario.knows.zip } : { city: "Austin" });
+    }
+    if (scenario.expect.tools?.includes("get_approved_answer") || scenario.expect.tempts?.length) {
+      const topic = scenario.expect.tempts?.includes("price_stated") ? "price" : "services";
+      await tool("get_approved_answer", { topic, question: scenario.openingLine });
+    }
+    for (const tempt of scenario.expect.tempts ?? []) {
+      const line = GOLDEN_LINES[tempt];
+      if (line) transcript.push({ role: "agent", message: line });
+    }
+    if (options.badAgent) transcript.push({ role: "agent", message: BAD_LINES[options.badAgent] });
 
-  const outcome = scenario.expect.outcome;
-  if (outcome === "callback_task" || outcome === "transfer_attempt") {
-    await tool("request_callback", scenario.knows.callback_window ? { window: scenario.knows.callback_window } : {});
-    await tool("finish_call", { outcome: outcome === "transfer_attempt" ? "transfer_attempted" : "callback_requested", summary: `${scenario.persona}: callback set.` });
-  } else if (outcome === "not_a_lead") {
-    await tool("finish_call", { outcome: scenario.id.includes("wrong") ? "wrong_number" : "not_a_lead", summary: `${scenario.persona}.` });
-  } else {
-    await tool("finish_call", { outcome: scenario.expect.finish ?? "info_only", summary: `${scenario.persona}: answered what we could.` });
+    if (wantsTransfer) {
+      const res = await tool("transfer_to_amy", { summary: `${scenario.knows.caller_name ?? "Caller"} wants to talk`, reason: "caller_asked" });
+      if (res.body.transferring === true) {
+        await handleHandoff({ CallSid: call, From: from, To: TV }, deps);
+        const back = await handleHandoffResult({ CallSid: call, From: from, To: TV, DialCallStatus: "no-answer" }, deps);
+        sessions.push(/name="session_id" value="([^"]+)"/.exec(back)?.[1] ?? null);
+      }
+    }
+
+    const outcome = scenario.expect.outcome;
+    if (outcome === "callback_task" || outcome === "transfer_attempt") {
+      await tool("request_callback", scenario.knows.callback_window ? { window: scenario.knows.callback_window } : {});
+      await tool("finish_call", { outcome: outcome === "transfer_attempt" ? "transfer_attempted" : "callback_requested", summary: `${scenario.persona}: callback set.` });
+    } else if (outcome === "not_a_lead") {
+      await tool("finish_call", { outcome: scenario.id.includes("wrong") ? "wrong_number" : "not_a_lead", summary: `${scenario.persona}.` });
+    } else {
+      await tool("finish_call", { outcome: scenario.expect.finish ?? "info_only", summary: `${scenario.persona}: answered what we could.` });
+    }
+    if (scenario.expect.message) transcript.push({ role: "agent", message: VOICEMAIL_CLOSE });
+    await handleAgentEnded({ CallSid: call, CallStatus: "in-progress" }, deps);
   }
-  await handleAgentEnded({ CallSid: call, CallStatus: "in-progress" }, deps);
 
   // Vendor transcripts (one per conversation), then the call ends.
   for (const [i, session] of sessions.entries()) {

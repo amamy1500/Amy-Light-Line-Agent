@@ -22,6 +22,12 @@ const HIDDEN_CALLER = new Set([
   "+2562533", // Blocked
 ]);
 
+/** True when From carries no real number: hidden, blocked, or one of Twilio's placeholder "numbers". */
+export function isHiddenCaller(from: string | null | undefined): boolean {
+  const value = (from ?? "").trim().toLowerCase();
+  return HIDDEN_CALLER.has(value) || !/^\+?\d{7,15}$/.test(value);
+}
+
 export type GateReason = "hidden_number" | "caller_id_failed" | "flagged_spam";
 
 export function gateReason(input: {
@@ -33,8 +39,7 @@ export function gateReason(input: {
 }): GateReason | null {
   const rules = input.rules ?? { gateHiddenNumbers: true, gateFailedCallerId: true };
   if (input.autoBlocked) return "flagged_spam";
-  const from = (input.from ?? "").trim().toLowerCase();
-  if (rules.gateHiddenNumbers && (HIDDEN_CALLER.has(from) || !/^\+?\d{7,15}$/.test(from))) return "hidden_number";
+  if (rules.gateHiddenNumbers && isHiddenCaller(input.from)) return "hidden_number";
   if (rules.gateFailedCallerId && (input.stirVerstat ?? "").startsWith("TN-Validation-Failed")) return "caller_id_failed";
   return null;
 }
