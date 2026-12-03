@@ -201,6 +201,7 @@ async function connectAgent(
   });
   if (!session) return capture(); // at capacity: refused inside the same transaction that counts
 
+  const startedAt = Date.now();
   try {
     const ctx = await getCallContext(deps.db, p.callSid);
     // The stored caller number, not Twilio's From: a forward that replaced the
@@ -239,10 +240,12 @@ async function connectAgent(
       }),
     });
     deps.circuit?.recordSuccess();
+    const tookMs = Date.now() - startedAt;
+    if (tookMs > 3_000) deps.log?.(`agent connect slow: ${tookMs} ms`);
     return twiml;
   } catch (error) {
     deps.circuit?.recordFailure();
-    deps.log?.("agent connect failed; capturing caller", error instanceof Error ? error.message : error);
+    deps.log?.(`agent connect failed after ${Date.now() - startedAt} ms; capturing caller`, error instanceof Error ? error.message : error);
     await endAgentSession(deps.db, { callSid: p.callSid, reason: "connect_failed", failed: true });
     const ctx = await getCallContext(deps.db, p.callSid);
     if (ctx) {

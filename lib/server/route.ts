@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { VendorCircuit } from "@/lib/agents/circuit";
-import { elevenLabsConnector, simulatorConnector, type AgentConnector } from "@/lib/agents/connector";
+import { elevenLabsConnector, REGISTER_CALL_TIMEOUT_MS, simulatorConnector, type AgentConnector } from "@/lib/agents/connector";
 import { runDueJobs } from "@/workflows/post-call/runner";
 import { drainAlerts, senderFromEnv } from "./alerts";
 import { getDb } from "./db";
@@ -13,7 +13,7 @@ const globalForAgent = globalThis as typeof globalThis & { __lightlineCircuit?: 
 export function agentConnector(env: AppEnv): AgentConnector | undefined {
   switch (env.agentProvider) {
     case "elevenlabs":
-      return env.elevenLabsApiKey ? elevenLabsConnector(env.elevenLabsApiKey, 4000, env.elevenLabsApiBase) : undefined;
+      return env.elevenLabsApiKey ? elevenLabsConnector(env.elevenLabsApiKey, REGISTER_CALL_TIMEOUT_MS, env.elevenLabsApiBase) : undefined;
     case "simulator":
       return simulatorConnector();
     case "none":

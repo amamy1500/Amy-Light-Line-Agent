@@ -17,8 +17,16 @@ export interface AgentConnector {
   }): Promise<string>;
 }
 
+/**
+ * How long to wait for ElevenLabs to start a call. Twilio waits 15 s for our TwiML, and the caller hears
+ * ringing meanwhile, so a slow start is better than the fallback. 4 s was too tight: on Dec 2, 2026 the
+ * first call in 20 days timed out and ElevenLabs started the conversation about 2 s later, so the caller
+ * got the record-a-message fallback instead of the assistant. 9 s leaves room for our own work in the 15.
+ */
+export const REGISTER_CALL_TIMEOUT_MS = 9_000;
+
 /** Production connector: ElevenLabs register-call. */
-export function elevenLabsConnector(apiKey: string, timeoutMs = 4000, baseUrl?: string): AgentConnector {
+export function elevenLabsConnector(apiKey: string, timeoutMs = REGISTER_CALL_TIMEOUT_MS, baseUrl?: string): AgentConnector {
   return {
     provider: "elevenlabs",
     async connect(input) {
