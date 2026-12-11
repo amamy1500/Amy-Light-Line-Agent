@@ -915,3 +915,176 @@ a.m-row:hover { background: var(--surface-2); }
 .split-bar { display: grid; gap: 8px; }
 .split-bar .bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface-3); }
 .split-bar .part { min-width: 2px; flex-basis: 0; }
+
+/* ---------------------------------------------------------------- follow-up (Pavan, 2026-12-03) */
+
+/* Danger nobody has taken yet: on every page until someone taps "I've got it". */
+.danger-bar { display: grid; gap: 8px; margin: 0 0 16px; }
+.danger-item {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--radius);
+  background: var(--bad-bg); color: var(--ink); border: 1px solid color-mix(in oklch, var(--bad) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--bad) 12%, transparent);
+}
+.danger-item > .icon { color: var(--bad); flex: none; }
+.danger-item b { color: var(--bad); }
+.danger-item form { margin: 0; }
+
+/* What a tap did, with Undo. */
+.undo-bar {
+  position: sticky; top: 8px; z-index: 30; display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 9px 10px 9px 14px;
+  border-radius: var(--radius); background: var(--ink); color: var(--surface); box-shadow: var(--shadow-lg, 0 10px 30px rgb(0 0 0 / 0.18));
+  font-size: 14px;
+}
+.undo-bar.bad { background: var(--bad); color: #fff; }
+.undo-bar form { margin: 0; }
+.undo-bar .btn { background: transparent; color: inherit; border-color: color-mix(in oklch, currentColor 40%, transparent); box-shadow: none; }
+.undo-bar .btn:hover { background: color-mix(in oklch, currentColor 12%, transparent); }
+
+/* The ready-written message for Josh. */
+.handoff {
+  margin: 0 0 18px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid color-mix(in oklch, var(--accent) 40%, var(--line)); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.handoff h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; }
+.handoff-text {
+  white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.5; margin: 10px 0 12px; padding: 12px 14px;
+  border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line);
+}
+.handoff-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Rows: danger tone, wait timers, notes, the inline "How did it go?". */
+.lrow.danger::before { background: var(--bad); }
+.lrow.danger .avatar { background: var(--bad-bg); color: var(--bad); }
+.lrow.asking { background: color-mix(in oklch, var(--accent) 5%, var(--surface)); }
+.lrow.picking { grid-template-columns: 34px minmax(0, 1fr); }
+.lrow .pick { display: grid; place-items: center; padding-left: 12px; }
+.lrow .pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+.wait { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.wait .icon { color: var(--faint); }
+.wait.amber { color: var(--warm); }
+.wait.amber .icon { color: var(--warm); }
+.wait.red { color: var(--bad); }
+.wait.red .icon { color: var(--bad); }
+.callback-cell { gap: 3px; }
+.note-line {
+  display: block; margin-top: 5px; font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.note-line .icon { color: var(--faint); vertical-align: -2px; }
+.note-line b { font-weight: 620; font-size: 13px; }
+.lrow-ask {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 12px 12px 68px;
+}
+.ask-q { display: inline-flex; align-items: center; gap: 6px; font-weight: 620; font-size: 13.5px; color: var(--accent); }
+.outcome-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.btn.good { border-color: color-mix(in oklch, var(--ok) 45%, var(--line-strong)); color: var(--ok); }
+.btn.good:hover { background: var(--ok-bg); }
+.group-head.bad { color: var(--bad); background: var(--bad-bg); }
+.group-head.hot { color: var(--hot); }
+
+/* "Log it": every other action, one tap away. */
+.menu { position: relative; }
+.menu > summary { list-style: none; cursor: pointer; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary .icon { transition: transform 0.15s var(--ease); transform: rotate(90deg); }
+.menu[open] > summary .icon { transform: rotate(-90deg); }
+.menu-body {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(380px, calc(100vw - 32px));
+  display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg, 0 14px 40px rgb(0 0 0 / 0.16));
+}
+.menu-head { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px; }
+.menu-head.inline { margin: 0 4px 0 0; }
+.menu-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.note-form { display: grid; gap: 6px; margin: 0; }
+.note-form textarea { font: inherit; font-size: 14px; width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--surface); color: var(--ink); resize: vertical; }
+.note-form .btn { justify-self: start; }
+.note-form.wide { margin-bottom: 12px; }
+
+/* Catch-up: tick several. */
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; margin: 0;
+  background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 14px;
+}
+
+/* Lead page: where the caller stands, notes. */
+.where { margin: 0 0 12px; font-weight: 620; color: var(--ink-2); }
+.where.needs_you { color: var(--hot); }
+.stage-head { margin: 16px 0 8px; font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.block .menu-line { margin-top: 10px; }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.notes li { padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); }
+.notes p { margin: 0 0 4px; white-space: pre-wrap; }
+.notes small { color: var(--muted); }
+
+/* Settings, read-only for the office code. */
+.settings-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-lock:disabled .btn.primary, .settings-lock:disabled button[type="submit"] { display: none; }
+.side-foot { flex-wrap: wrap; }
+.side-foot .who { font-weight: 600; color: var(--ink-2); }
+.side-foot form { margin: 0 0 0 auto; }
+
+/* The wait timer matters more than "3 h ago" when the screen is narrow. */
+@media (max-width: 1100px) {
+  .lrow-main { grid-template-columns: 36px minmax(140px, 1fr) minmax(0, 1.6fr) auto; }
+  .lrow-main .callback-cell { display: grid; }
+  .lrow-main .when { display: none; }
+}
+@media (max-width: 720px) {
+  .lrow-main { grid-template-areas: "av who status" "av what what"; grid-template-columns: 36px minmax(0, 1fr) auto; }
+  .lrow-main .callback-cell { display: grid; grid-area: status; justify-items: end; align-self: start; }
+  .lrow-main .callback-cell .callback { display: none; }
+  .lrow-actions { flex-direction: column; align-items: stretch; }
+  .lrow-ask { padding: 0 10px 12px 12px; }
+  .lrow-ask .outcome-row .btn { flex: 1 1 calc(50% - 6px); }
+  .menu-body { position: fixed; left: 16px; right: 16px; bottom: 76px; top: auto; width: auto; max-height: 70vh; overflow: auto; }
+  .danger-item .grow { flex-basis: 100%; }
+}
+.settings-lock:disabled .field, .settings-lock:disabled .switch, .settings-lock:disabled .mode, .settings-lock:disabled textarea { opacity: 0.72; cursor: not-allowed; }
+.toolbar .seg { display: inline-flex; flex-wrap: nowrap; }
+@media (max-width: 720px) {
+  /* Name and number get the full width; the wait goes under them. */
+  .lrow-main { grid-template-areas: "av who" "av status" "av what"; grid-template-columns: 36px minmax(0, 1fr); }
+  .lrow-main .callback-cell { justify-items: start; }
+  .lrow-main .when { display: none; }
+  .toolbar .sort { margin-left: 0; width: 100%; flex-wrap: wrap; justify-content: space-between; }
+}
+.group-head .group-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); font-size: 13px; }
+@media (max-width: 720px) { .group-head { flex-wrap: wrap; } .group-head .group-hint { margin-left: 0; flex-wrap: wrap; } }
+
+/* ---------------------------------------------------------------- Start calling: one caller at a time (2026-12-11) */
+.focus-top { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.focus-card {
+  max-width: 720px; margin: 0 auto; display: grid; gap: 14px; padding: 22px; border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  border-top: 4px solid var(--line-strong);
+}
+.focus-card.danger, .focus-card.urgent { border-top-color: var(--bad); }
+.focus-card.hot { border-top-color: var(--hot); }
+.focus-card.stale { border-top-color: var(--warm); }
+.focus-card > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.focus-card h1 { margin: 0; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; letter-spacing: -0.01em; }
+.focus-what { margin: -6px 0 0; font-size: 17px; color: var(--ink-2); }
+.focus-meta { margin: -8px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.focus-careful { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: grid; gap: 4px; }
+.notes.compact li { padding: 8px 10px; }
+.listen { display: grid; gap: 6px; margin: 4px 0 10px; }
+.listen audio { width: 100%; max-width: 460px; height: 36px; }
+.focus-call { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.focus-call .btn.primary { min-height: 52px; padding: 12px 26px; font-size: 17px; }
+.focus-outcomes { margin: 0; }
+.focus-outcomes .outcome-grid button.good { border-color: color-mix(in oklch, var(--ok) 45%, var(--line-strong)); color: var(--ok); }
+.focus-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.focus-more form { margin: 0; }
+.focus-script { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 10px 12px; }
+.focus-script > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.focus-script .bubble { margin: 10px 0; }
+.focus-script .meta { margin: 8px 0 0; }
+.focus-done { max-width: 560px; margin: 48px auto; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.focus-done .icon { color: var(--ok); }
+.focus-done h1 { margin: 6px 0 0; }
+.focus-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.card-head .btn.sm { margin-left: 8px; }
+@media (max-width: 720px) {
+  .focus-card { padding: 16px; }
+  .focus-call .btn.primary { width: 100%; justify-content: center; }
+}

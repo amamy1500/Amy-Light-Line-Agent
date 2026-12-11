@@ -198,7 +198,7 @@ describe("alerts", () => {
       { channel: "sms", address: "+15125550112", active: true },
       { channel: "sms", address: "+15125550198", active: false },
     ]);
-    expect((await config()).config.alerts).toEqual({ holdLikelySpam: true, dailySummary: true, dailySummaryTime: "07:30" });
+    expect((await config()).config.alerts).toEqual({ holdLikelySpam: true, dailySummary: true, dailySummaryTime: "07:30", afternoonCheck: false, afternoonCheckTime: "14:00" });
   });
 
   it("the daily summary follows its time, and stops being scheduled when turned off", async () => {

@@ -45,6 +45,9 @@ services:
       # The inbox access code.
       - key: OPERATOR_TOKEN
         generateValue: true
+      # The office access code (Amy, Josh): calls, notes, answers to approve; Settings view-only. Pavan sets it.
+      - key: OFFICE_TOKEN
+        sync: false
       # Seeded on the first deploy only; afterwards Amy changes them in Settings.
       - key: OWNER_NAME
         value: Amy

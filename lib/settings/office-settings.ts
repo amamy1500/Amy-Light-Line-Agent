@@ -197,7 +197,20 @@ const SECTION_PARSERS: Record<SettingsSection, (form: FormLike) => Parsed> = {
     const errors: string[] = [];
     const callbackHours = weeklyHours(form, "cb_", errors);
     if (callbackHours.length === 0 && errors.length === 0) errors.push("Callback hours: keep at least one day, so callers can be offered a time.");
-    return { errors, patch: (c) => ({ ...c, callbackHours }) };
+    // "Send to Josh" (Pavan, 2026-12-03): who, and optionally his cell and email for the ready-written message.
+    const sendTo = text(form, "send_to") || "Josh";
+    if (!/^[\p{L}][\p{L} '’.-]{0,39}$/u.test(sendTo)) errors.push("Send callers to: a first name, like Josh.");
+    const rawPhone = text(form, "send_to_phone");
+    const sendToPhone = rawPhone ? normalizeUsPhone(rawPhone) : null;
+    if (rawPhone && !sendToPhone) errors.push(`${sendTo}'s cell: "${rawPhone}" isn't a US phone number.`);
+    const rawEmail = text(form, "send_to_email").toLowerCase();
+    if (rawEmail && !z.email().safeParse(rawEmail).success) errors.push(`${sendTo}'s email: "${rawEmail}" isn't an email address.`);
+    const followUp = {
+      sendTo,
+      ...(sendToPhone ? { sendToPhone } : {}),
+      ...(rawEmail && z.email().safeParse(rawEmail).success ? { sendToEmail: rawEmail } : {}),
+    };
+    return { errors, patch: (c) => ({ ...c, callbackHours, followUp }) };
   },
 
   /** Who must press 1 first. Amy's own blocks are made on a lead's page. */
@@ -232,11 +245,15 @@ const SECTION_PARSERS: Record<SettingsSection, (form: FormLike) => Parsed> = {
     }
     if (contacts.sms.length > 5 || contacts.email.length > 5) errors.push("Up to 5 phones and 5 emails.");
     const time = text(form, "daily_summary_time");
-    if (!CLOCK.test(time)) errors.push("Daily summary time: like 08:00.");
+    if (!CLOCK.test(time)) errors.push("Morning list time: like 08:00.");
+    const afternoon = text(form, "afternoon_check_time") || "14:00";
+    if (!CLOCK.test(afternoon)) errors.push("Afternoon check time: like 14:00.");
     const alerts = {
       holdLikelySpam: checked(form, "hold_likely_spam"),
       dailySummary: checked(form, "daily_summary"),
       dailySummaryTime: CLOCK.test(time) ? time : "08:00",
+      afternoonCheck: checked(form, "afternoon_check"),
+      afternoonCheckTime: CLOCK.test(afternoon) ? afternoon : "14:00",
     };
     return {
       errors,

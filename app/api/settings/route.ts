@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isAdmin, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { UUID } from "@/lib/server/forms";
@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 /** Saves one settings section; the next call uses it. Back to the page with what happened. */
 export async function POST(req: Request): Promise<Response> {
   if (!(await isOperator())) return new Response("Unauthorized", { status: 401 });
+  // Settings change the live assistant on the next call: the admin code only (Pavan, 2026-12-03).
+  if (!(await isAdmin())) return new Response("Only the admin access code can change settings.", { status: 403 });
   const env = readEnv();
   const form = await req.formData();
   const section = String(form.get("section") ?? "");
@@ -22,7 +24,7 @@ export async function POST(req: Request): Promise<Response> {
     section,
     businessId: UUID.test(company) ? company : null,
     form,
-    actor: "operator",
+    actor: (await currentViewer())?.name ?? "operator",
   });
   if (result.ok) back.searchParams.set("saved", section);
   else {

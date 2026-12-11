@@ -17,7 +17,7 @@ import { tenantScanOptions } from "@/lib/db/knowledge";
 import { blockNumber } from "@/lib/db/screening";
 import { loadActiveConfig } from "@/lib/db/config";
 import { DEFAULT_ALERTS, DEFAULT_SCREENING } from "@/lib/business-rules/config";
-import { ensureDigestJobs, processDigest } from "./digest";
+import { ensureDigestJobs, processAfternoonCheck, processDangerFollowUp, processDigest } from "./digest";
 import { ingestPostCall } from "@/lib/server/post-call-webhook";
 
 /**
@@ -398,34 +398,11 @@ export async function processPostCall(
       });
     }
   }
-  if (taskId && intent.intent === "hot") {
-    await enqueueJob(db, {
-      tenantId: bundle.tenantId,
-      businessId: bundle.businessId,
-      kind: "callback_escalation",
-      subjectId: taskId,
-      dedupeKey: `callback_escalation:${taskId}`,
-      runAfterSeconds: HOT_LEAD_ESCALATION_SECONDS,
-    });
-  }
+  // No per-lead "still waiting" email any more (Pavan, 2026-12-03): the console reminds, and the afternoon
+  // check covers a "ready to talk" caller nobody has called (workflows/post-call/digest.ts).
   return { status: "done", intent: intent.intent, violations, transcript: turns.length > 0 };
 }
 
-/** A hot lead's callback is still open after the grace period: remind Amy once. */
-async function processEscalation(db: Queryable, taskId: string): Promise<void> {
-  const { rows } = await db.query<{ tenant_id: string; business_id: string; lead_id: string; call_id: string | null; status: string }>(
-    "select tenant_id, business_id, lead_id, call_id, status from public.task where id = $1",
-    [taskId],
-  );
-  const task = rows[0];
-  if (!task || task.status !== "open") return;
-  await db.query("select app.enqueue_alerts($1, $2, $3, $4, 'callback')", [
-    task.tenant_id,
-    task.business_id,
-    task.lead_id,
-    task.call_id,
-  ]);
-}
 
 /**
  * Caller declined recording: delete the vendor's copy of the conversation.
@@ -486,14 +463,20 @@ export async function runDueJobs(
         }
         await settleJob(db, { id: job.id, status: "done", result: outcome });
       } else if (job.kind === "daily_digest") {
-        const held = await processDigest(db, job);
-        await settleJob(db, { id: job.id, status: "done", result: { held } });
+        const sent = await processDigest(db, job);
+        await settleJob(db, { id: job.id, status: "done", result: sent });
+      } else if (job.kind === "afternoon_check") {
+        const sent = await processAfternoonCheck(db, job);
+        await settleJob(db, { id: job.id, status: "done", result: sent });
+      } else if (job.kind === "danger_followup") {
+        const sent = await processDangerFollowUp(db, job);
+        await settleJob(db, { id: job.id, status: "done", result: { sent } });
       } else if (job.kind === "vendor_purge") {
         await processVendorPurge(db, job, apiKey, baseUrl);
         await settleJob(db, { id: job.id, status: "done" });
       } else {
-        await processEscalation(db, job.subjectId);
-        await settleJob(db, { id: job.id, status: "done" });
+        // callback_escalation: retired 2026-12-03; any still queued finish without an email.
+        await settleJob(db, { id: job.id, status: "done", result: { retired: true } });
       }
       done += 1;
     } catch (error) {

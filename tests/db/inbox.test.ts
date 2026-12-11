@@ -46,15 +46,15 @@ beforeAll(async () => {
 describe("the calls inbox", () => {
   it("puts each lead in exactly one working tab, and counts every tab", async () => {
     const { counts } = await inbox(t.db, q());
-    expect(counts).toEqual({ waiting: 3, followed_up: 1, won: 1, lost: 1, noise: 2, all: 8 });
-    expect(await names({ view: "waiting", sort: "newest" })).toEqual(["Sam Patel", "Dana Mohs", "Mike Turner"]);
-    expect(await names({ view: "followed_up" })).toEqual(["Angela White"]);
+    expect(counts).toEqual({ needs_you: 3, waiting_on: 0, later: 0, done: 3, noise: 2, all: 8 });
+    expect(await names({ view: "needs_you", sort: "newest" })).toEqual(["Sam Patel", "Dana Mohs", "Mike Turner"]);
+    expect(await names({ view: "done" })).toEqual(["Angela White", "Lisa Nguyen", "Kevin Brooks"]);
     expect(await names({ view: "noise" })).toEqual(["Robocall", "Hung up"]);
   });
 
   it("works the waiting list hottest first, and sorts by time either way", async () => {
-    expect((await names({ view: "waiting", sort: "priority" }))[0]).toBe("Sam Patel");
-    expect(await names({ view: "waiting", sort: "oldest" })).toEqual(["Mike Turner", "Dana Mohs", "Sam Patel"]);
+    expect((await names({ view: "needs_you", sort: "priority" }))[0]).toBe("Sam Patel");
+    expect(await names({ view: "needs_you", sort: "oldest" })).toEqual(["Mike Turner", "Dana Mohs", "Sam Patel"]);
   });
 
   it("finds a caller by name, address, what they want, or any part of the phone number", async () => {
@@ -66,7 +66,7 @@ describe("the calls inbox", () => {
     // Search text is data, never SQL or a wildcard.
     expect(await names({ search: "%" })).toEqual([]);
     expect(await names({ search: "'; drop table public.lead; --" })).toEqual([]);
-    expect((await inbox(t.db, q({ search: "patel" }))).counts).toMatchObject({ waiting: 1, all: 1 });
+    expect((await inbox(t.db, q({ search: "patel" }))).counts).toMatchObject({ needs_you: 1, all: 1 });
   });
 
   it("narrows any tab with quick filters, which combine", async () => {
@@ -75,7 +75,7 @@ describe("the calls inbox", () => {
     expect(await names({ filters: ["price"] })).toEqual(["Sam Patel"]);
     expect(await names({ filters: ["business"] })).toEqual(["Mike Turner"]);
     expect(await names({ filters: ["returning"] })).toEqual(["Angela White"]);
-    expect(await names({ view: "waiting", filters: ["hot", "site_visit"] })).toEqual([]);
+    expect(await names({ view: "needs_you", filters: ["hot", "site_visit"] })).toEqual([]);
   });
 
   it("says when a tab holds more than it shows", async () => {

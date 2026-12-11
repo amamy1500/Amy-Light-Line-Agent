@@ -355,7 +355,24 @@ export interface PendingAlert {
   /** The assistant's conversations on the call, turn by turn, as stored after the call. */
   transcript: Array<{ role: string; message?: string | null }> | null;
   /** The daily summary's numbers, or what an urgent alert is about. */
-  detail: { held?: number; hours?: number; urgent?: UrgentKind; summary?: string } | null;
+  detail: {
+    held?: number;
+    hours?: number;
+    urgent?: UrgentKind;
+    summary?: string;
+    /** The morning list and the afternoon check ("digest" alerts, 2026-12-03). */
+    list?: "morning" | "afternoon";
+    needs?: number;
+    top?: Array<{ name: string; label: string; wait: string }>;
+    withOthers?: number;
+    /** ...of whom, handed over more than 2 days ago: "check with Josh". */
+    withOthersOverdue?: number;
+    laterToday?: number;
+    sendTo?: string;
+    date?: string;
+    /** A one-time reminder about a lead ("callback" alerts): danger nobody has taken. */
+    reminder?: "danger";
+  } | null;
   /** About lights we already put up (lib/db/current-customer.ts): the email says "Existing customer". */
   currentCustomer?: boolean;
   /** The assistant flagged this call urgent mid-call; the lead email after the call says so. */

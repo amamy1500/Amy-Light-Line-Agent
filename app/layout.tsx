@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Lightline",
   description: "Every caller answered, every lead kept.",
   robots: { index: false, follow: false },
+  // "Add to Home Screen" opens Lightline like an app (app/manifest.ts, app/icon.svg, app/apple-icon.tsx; 2026-12-11).
+  appleWebApp: { capable: true, title: "Lightline", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

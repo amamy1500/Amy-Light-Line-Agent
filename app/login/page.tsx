@@ -14,13 +14,22 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </div>
         {error && <Notice tone="bad">{error}</Notice>}
         <form method="post" action="/api/login" style={{ display: "grid", gap: 10 }}>
-        <label htmlFor="token" className="meta">
-          Access code
-        </label>
-        <input id="token" name="token" type="password" autoComplete="current-password" required />
-        <button className="btn primary" type="submit">
-          Open the console
-        </button>
+          <label htmlFor="name" className="meta">
+            Your first name
+          </label>
+          <input id="name" name="name" type="text" autoComplete="given-name" list="names" required maxLength={30} placeholder="Amy" />
+          <datalist id="names">
+            <option value="Amy" />
+            <option value="Josh" />
+            <option value="Pavan" />
+          </datalist>
+          <label htmlFor="token" className="meta">
+            Access code
+          </label>
+          <input id="token" name="token" type="password" autoComplete="current-password" required />
+          <button className="btn primary" type="submit">
+            Open the console
+          </button>
         </form>
       </div>
     </main>

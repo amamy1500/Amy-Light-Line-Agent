@@ -1,4 +1,4 @@
-import { DEFAULT_ALERTS, DEFAULT_SAFETY, DEFAULT_SCREENING, type BusinessConfig, type Service } from "../config";
+import { DEFAULT_ALERTS, DEFAULT_FOLLOW_UP, DEFAULT_SAFETY, DEFAULT_SCREENING, type BusinessConfig, type Service } from "../config";
 import type { ConfigOverrides } from "./christmas-light-guys";
 
 /**
@@ -36,6 +36,7 @@ export function sublimePatioConfig(overrides: ConfigOverrides = {}): BusinessCon
     closures: overrides.closures ?? [],
     screening: overrides.screening ?? DEFAULT_SCREENING,
     alerts: overrides.alerts ?? DEFAULT_ALERTS,
+    followUp: DEFAULT_FOLLOW_UP,
     safety: overrides.safety ?? DEFAULT_SAFETY,
     ai: {
       mode: overrides.aiMode ?? "after_hours_only",

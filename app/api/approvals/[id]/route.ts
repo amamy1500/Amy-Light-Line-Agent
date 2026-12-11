@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { businessById } from "@/lib/db/dashboard";
 import { decideKnowledge, listKnowledge, syncConfigFromKnowledge } from "@/lib/db/knowledge";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { UUID } from "@/lib/server/forms";
@@ -68,7 +68,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     status,
     text: item.kind === "service_area" ? (cities.length ? cities.join(", ") : null) : text || null,
     value: status === "approved" && item.kind === "service_area" ? { cities, zips } : null,
-    by: "operator",
+    by: (await currentViewer())?.name ?? "operator",
   });
   await syncConfigFromKnowledge(db, { tenantId: business.tenantId, businessId: business.businessId, by: `approval:${item.key}` });
   return NextResponse.redirect(page, 303);

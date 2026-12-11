@@ -66,7 +66,11 @@ export function renderAlert(alert: PendingAlert, baseUrl: string, recording?: Re
   const line = `${company} · ${sourceLabel(alert.channelLabel)}`;
   // A call about lights we already put up is not a new sale (Matt's timer question, 2026-11-11).
   const headline =
-    alert.kind === "agent_lead" && alert.currentCustomer ? `Existing customer call from ${who}` : HEADLINE[alert.kind](who);
+    alert.kind === "agent_lead" && alert.currentCustomer
+      ? `Existing customer call from ${who}`
+      : alert.kind === "callback" && alert.detail?.reminder === "danger"
+        ? `Danger still not taken: ${who}`
+        : HEADLINE[alert.kind](who);
   // The lead email after a call that was flagged urgent mid-call says so, so it reads as the same call.
   const flaggedUrgent = alert.kind === "agent_lead" ? (alert.urgentKind ?? null) : null;
   const urgent =
@@ -119,6 +123,9 @@ function introLine(alert: PendingAlert, company: string): string | null {
     return `${who}${got}. Please give them a call back${when}.${earlier}`;
   }
   if (alert.kind === "message") return `A customer left a voicemail for ${company}. Please give them a call back${when}.`;
+  if (alert.kind === "callback" && alert.detail?.reminder === "danger") {
+    return "A caller reported danger 20 minutes ago and nobody has said “I've got it” yet. If you're on it, open Lightline and tap “I've got it”. This is the only reminder.";
+  }
   return null;
 }
 
@@ -251,15 +258,61 @@ function renderEmail(alert: PendingAlert, parts: EmailParts): RenderedAlert {
 }
 
 /**
- * One text a day for calls held back from texting (looked like spam, or hung
- * up with no details), so a misjudged customer is still seen by morning.
+ * The morning list and the afternoon check (2026-12-03): a short to-do note with one button, sharing a subject per
+ * day so Gmail keeps them in one thread. A summary queued before then (spam count only) still reads as before.
  */
 function renderDigest(alert: PendingAlert, baseUrl: string): RenderedAlert {
-  const held = alert.detail?.held ?? 0;
-  const link = new URL("/dashboard?view=quiet", baseUrl).toString();
+  const d = alert.detail ?? {};
+  const held = d.held ?? 0;
   const company = alert.companyKind === "front_desk" ? "Office line" : alert.companyName;
-  const subject = `${company}: ${held} call${held === 1 ? "" : "s"} in the last day looked like spam or left no details`;
-  return { subject, body: `${subject}. Take a quick look in case one was a customer: ${link}` };
+  if (!d.list) {
+    const link = new URL("/dashboard?view=noise", baseUrl).toString();
+    const subject = `${company}: ${held} call${held === 1 ? "" : "s"} in the last day looked like spam or left no details`;
+    return { subject, body: `${subject}. Take a quick look in case one was a customer: ${link}` };
+  }
+  const link = new URL("/dashboard", baseUrl).toString();
+  const day = d.date ? new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }) : null;
+  const base = `${company}: today's list${day ? ` · ${day}` : ""}`;
+  const subject = d.list === "afternoon" ? `Re: ${base}` : base;
+  const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  const top = (d.top ?? []).map((t) => `• ${t.name} (${t.label.toLowerCase()}, waiting ${t.wait})`);
+  const needs = d.needs ?? 0;
+  const lines =
+    d.list === "afternoon"
+      ? [`Still not called: ${people(needs)} who ${needs === 1 ? "was" : "were"} ready to talk or urgent.`, ...top, needs > top.length ? `…and ${needs - top.length} more.` : null]
+      : [
+          needs > 0 ? `${people(needs)} to call today:` : "Nobody is waiting for a call.",
+          ...top,
+          needs > top.length ? `…and ${needs - top.length} more.` : null,
+          d.withOthers
+            ? `${people(d.withOthers)} waiting on ${d.sendTo ?? "Josh"}${d.withOthersOverdue ? ` (${d.withOthersOverdue} for over 2 days: worth checking with him)` : ""}.`
+            : null,
+          d.laterToday ? `${people(d.laterToday)} coming back later today.` : null,
+          held ? `${held} likely spam call${held === 1 ? "" : "s"} to glance at, in case one was a customer.` : null,
+        ];
+  const text = lines.filter((l): l is string => Boolean(l));
+  const body = [...text, "", `Open Lightline: ${link}`].join("\n");
+  if (alert.channel !== "email") {
+    // A text: the counts and the first names, then the link.
+    const names = (d.top ?? []).slice(0, 3).map((t) => t.name.split(/\s+/)[0]).join(", ");
+    const parts =
+      d.list === "afternoon"
+        ? [`${needs} still not called${names ? ` (${names})` : ""}`]
+        : [
+            needs ? `${needs} to call${names ? ` (${names})` : ""}` : null,
+            d.withOthers ? `${d.withOthers} with ${d.sendTo ?? "Josh"}` : null,
+            held ? `${held} likely spam` : null,
+          ];
+    const short = `${subject}: ${parts.filter(Boolean).join(", ")}. ${link}`;
+    return { subject, body: short.length > SMS_LIMIT ? `${short.slice(0, SMS_LIMIT - link.length - 3)}… ${link}` : short };
+  }
+  const html = [
+    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#202124">`,
+    ...text.map((l) => `<p style="margin:0 0 6px">${escapeHtml(l)}</p>`),
+    `<p style="margin:16px 0 0"><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#0b7a53;color:#ffffff;text-decoration:none;font-weight:700">Open Lightline</a></p>`,
+    `</div>`,
+  ].join("");
+  return { subject, body, html };
 }
 
 // ---------------------------------------------------------------- sending

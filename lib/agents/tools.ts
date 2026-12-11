@@ -6,6 +6,7 @@ import {
   assignBusiness,
   beginTransfer,
   capturedFields,
+  enqueueJob,
   markRecordingDeclined,
   recordLeadFact,
   requestCallback,
@@ -20,6 +21,9 @@ import { formatUsPhone, normalizeUsPhone } from "@/lib/telephony/phone";
 import { callbackChoice, callbackHoursNote, callbackQuestionFor, outsideCallbackHours } from "./callback-time";
 import { dontGuessLine, MAPS_QUESTION, mapsHiddenLine, mapsUnsureLine, NO_TRANSFER_LINE, outsideHoursLine, SAFETY_LINE, VOICEMAIL_OFFER } from "./lines";
 import { companyNotes } from "./policy";
+
+/** How long a danger report may go untaken ("I've got it") before its one follow-up email. */
+export const DANGER_FOLLOW_UP_SECONDS = 20 * 60;
 
 /**
  * The only actions the voice agent can take. Each tool:
@@ -593,6 +597,17 @@ export const TOOLS = {
           JSON.stringify({ urgent: args.kind, summary: args.summary }),
         ],
       );
+      // Danger nobody takes ("I've got it") within 20 minutes gets one more email, and only one (2026-12-03).
+      if (args.kind === "safety" && deps.ctx.leadId) {
+        await enqueueJob(deps.db, {
+          tenantId: deps.ctx.tenantId,
+          businessId: deps.ctx.businessId,
+          kind: "danger_followup",
+          subjectId: deps.ctx.leadId,
+          dedupeKey: `danger_followup:${deps.ctx.callId}`,
+          runAfterSeconds: DANGER_FOLLOW_UP_SECONDS,
+        });
+      }
       return { outcome: "ok", body: { flagged: args.kind, instruction: urgentInstruction(args.kind, deps.config) } };
     },
   }),

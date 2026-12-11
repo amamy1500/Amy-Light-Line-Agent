@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ColumnChart, Delta, Legend, MeterList, ScoreTile, Sparkline, SplitBar, type MeterRow } from "@/app/_components/charts";
-import { LiveRefresh } from "@/app/_components/client";
+import { CallButton, LiveRefresh } from "@/app/_components/client";
 import { displayName } from "@/app/_components/lead-card";
 import { orbState, Shell } from "@/app/_components/shell";
 import { Icon, Orb } from "@/app/_components/ui";
@@ -57,9 +57,10 @@ function QueueRow({ card, now, timeZone }: { card: QueueCard; now: Date; timeZon
             <b>{name}</b>
             {card.urgent && (
               <span className="badge bad">
-                <Icon name="bell" size={12} /> Urgent
+                <Icon name={card.urgentKind === "safety" ? "alert" : "bell"} size={12} /> {card.urgentKind === "safety" ? "Danger" : "Urgent"}
               </span>
             )}
+            {card.tries > 0 && <span className="badge">Tried {card.tries}×</span>}
             {!card.urgent && card.intent === "hot" && (
               <span className="badge hot">
                 <Icon name="flame" size={12} /> Ready to talk
@@ -76,10 +77,10 @@ function QueueRow({ card, now, timeZone }: { card: QueueCard; now: Date; timeZon
           <small>{asked ? `Asked for: ${asked}` : "Any time works"}</small>
         </span>
       </Link>
-      {card.contactPhone && (
-        <a className="btn primary q-call" href={`tel:${card.contactPhone}`} aria-label={`Call ${name}`} title={`Call ${formatUsPhone(card.contactPhone)}`}>
-          <Icon name="phone" size={16} /> <span className="hide-sm">Call</span>
-        </a>
+      {card.contactPhone && !card.doNotContact && (
+        <span className="q-call">
+          <CallButton leadId={card.id} phone={card.contactPhone} label="Call" />
+        </span>
       )}
     </li>
   );
@@ -98,13 +99,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     );
   }
   const config = parseBusinessConfig(business.config);
+  const admin = chrome.viewer.role === "admin";
   const tz = config.timezone;
   const now = new Date();
   const period: OverviewPeriod = OVERVIEW_PERIODS.includes(raw.range as OverviewPeriod) ? (raw.range as OverviewPeriod) : "7d";
   const win = periodWindow(period, now, tz);
   const [needs, queue, status, totals, before, calls, mix, checks, questions] = await Promise.all([
     attention(db, now),
-    callbackQueue(db, 5),
+    callbackQueue(db, 5, now),
     systemStatus(db, config),
     periodTotals(db, win.from, win.to),
     win.previous ? periodTotals(db, win.previous.from, win.previous.to) : Promise.resolve(null),
@@ -131,8 +133,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const funnel: MeterRow[] = [
     { label: "Calls", value: totals.calls, of: Math.max(totals.calls, totals.leads), figure: totals.calls.toLocaleString("en-US"), href: "/dashboard?view=all&sort=newest" },
     { label: "Real customers", value: totals.leads, of: Math.max(totals.calls, totals.leads), figure: totals.leads.toLocaleString("en-US"), detail: `${totals.noise} spam & hang-ups filtered out`, href: "/dashboard?view=all&sort=newest" },
-    { label: "Called back", value: totals.calledBack, of: Math.max(totals.calls, totals.leads), figure: totals.calledBack.toLocaleString("en-US"), detail: totals.leads ? `${share(totals.calledBack, totals.leads)} of real customers` : undefined, href: "/dashboard?view=followed_up" },
-    { label: "Won", value: totals.won, of: Math.max(totals.calls, totals.leads), figure: totals.won.toLocaleString("en-US"), detail: totals.wonCents ? `${money(totals.wonCents)} in jobs` : undefined, href: "/dashboard?view=won" },
+    { label: "Called back", value: totals.calledBack, of: Math.max(totals.calls, totals.leads), figure: totals.calledBack.toLocaleString("en-US"), detail: totals.leads ? `${share(totals.calledBack, totals.leads)} of real customers` : undefined, href: "/dashboard?view=done" },
+    { label: "Won", value: totals.won, of: Math.max(totals.calls, totals.leads), figure: totals.won.toLocaleString("en-US"), detail: totals.wonCents ? `${money(totals.wonCents)} in jobs` : undefined, href: "/dashboard?view=done" },
   ];
 
   return (
@@ -150,10 +152,17 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <span className="sep">·</span>
             <span className={`window ${window.ok ? "" : "closed"}`}>{window.label}</span>
             <span className="sep">·</span>
-            <Link href="/system" className={`sys ${systemIssues ? "bad" : "ok"}`}>
-              <span className={`live-dot${systemIssues ? " off" : ""}`} aria-hidden="true" />
-              {systemIssues ? `${systemIssues} ${systemIssues === 1 ? "thing needs" : "things need"} a look` : "All systems normal"}
-            </Link>
+            {admin ? (
+              <Link href="/system" className={`sys ${systemIssues ? "bad" : "ok"}`}>
+                <span className={`live-dot${systemIssues ? " off" : ""}`} aria-hidden="true" />
+                {systemIssues ? `${systemIssues} ${systemIssues === 1 ? "thing needs" : "things need"} a look` : "All systems normal"}
+              </Link>
+            ) : (
+              <span className={`sys ${systemIssues ? "bad" : "ok"}`}>
+                <span className={`live-dot${systemIssues ? " off" : ""}`} aria-hidden="true" />
+                {systemIssues ? "Pavan is looking after the setup" : "All systems normal"}
+              </span>
+            )}
           </p>
         </div>
       </div>
@@ -162,8 +171,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <p className="notice" role="alert">
           <Icon name="shield" size={16} />
           <span>
-            {status.missing.map((c) => c.label).join(", ")} {status.missing.length === 1 ? "isn't" : "aren't"} set up, so real calls may fail.{" "}
-            <Link href="/system">Open System health</Link>
+            {admin ? (
+              <>
+                {status.missing.map((c) => c.label).join(", ")} {status.missing.length === 1 ? "isn't" : "aren't"} set up, so real calls may fail.{" "}
+                <Link href="/system">Open System health</Link>
+              </>
+            ) : (
+              "Part of the phone setup isn't finished, so some calls may not reach the assistant. Let Pavan know if you see this."
+            )}
           </span>
         </p>
       )}
@@ -172,6 +187,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <section className="panel-card needs" aria-labelledby="h-needs">
         <header className="card-head">
           <h2 id="h-needs">Needs you now</h2>
+          {needs.waiting > 0 && (
+            <Link href="/dashboard/next" className="btn primary sm">
+              <Icon name="phone" size={14} /> Start calling
+            </Link>
+          )}
           {needs.waiting > 0 && (
             <span className="badge hot">
               {needs.waiting} waiting
@@ -206,9 +226,25 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   {moreWaiting} more waiting <Icon name="arrow" size={13} />
                 </Link>
               )}
-              {needs.waitingOverADay > 0 && (
-                <Link href="/dashboard?sort=oldest" className="chip warn">
-                  <Icon name="clock" size={13} /> {needs.waitingOverADay} waiting over a day
+              {needs.stale > 0 ? (
+                <Link href="/dashboard?select=1" className="chip warn">
+                  <Icon name="clock" size={13} /> {needs.stale} waiting over a week: review and clear
+                </Link>
+              ) : (
+                needs.waitingOverADay > 0 && (
+                  <Link href="/dashboard?sort=oldest" className="chip warn">
+                    <Icon name="clock" size={13} /> {needs.waitingOverADay} waiting over a day
+                  </Link>
+                )
+              )}
+              {needs.withOthers > 0 && (
+                <Link href="/dashboard?view=waiting_on" className="chip">
+                  <Icon name="send" size={13} /> {needs.withOthers} with {config.followUp.sendTo}
+                </Link>
+              )}
+              {needs.later > 0 && (
+                <Link href="/dashboard?view=later" className="chip">
+                  <Icon name="snooze" size={13} /> {needs.later} coming back later
                 </Link>
               )}
               {chrome.approvalsWaiting > 0 && (
@@ -250,7 +286,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <ScoreTile
           label="Typical time to call back"
           value={totals.medianMinutesToCallback !== null ? duration(totals.medianMinutesToCallback) : "–"}
-          href="/dashboard?view=followed_up"
+          href="/dashboard?view=done"
           delta={
             before && against && totals.medianMinutesToCallback !== null && before.medianMinutesToCallback !== null ? (
               <Delta {...change(totals.medianMinutesToCallback, before.medianMinutesToCallback, against, "minutes")} goodWhenUp={false} />
@@ -268,7 +304,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <ScoreTile
           label="Won"
           value={money(totals.wonCents)}
-          href="/dashboard?view=won"
+          href="/dashboard?view=done"
           delta={before && against ? <Delta {...change(totals.wonCents, before.wonCents, against, "cents")} goodWhenUp /> : undefined}
           foot={`${totals.won} ${totals.won === 1 ? "job" : "jobs"} · ${totals.lost} not going ahead`}
         />
@@ -432,9 +468,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <header className="card-head">
             <h3 id="h-system">Systems</h3>
             <span className="grow" />
-            <Link href="/system" className="more">
-              System health <Icon name="arrow" size={14} />
-            </Link>
+            {admin && (
+              <Link href="/system" className="more">
+                System health <Icon name="arrow" size={14} />
+              </Link>
+            )}
           </header>
           <ul className="sys-list">
             <li>

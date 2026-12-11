@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { primaryBusiness } from "@/lib/db/dashboard";
 import { unblockNumber } from "@/lib/db/screening";
-import { isOperator } from "@/lib/server/auth";
+import { isAdmin, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { normalizeUsPhone } from "@/lib/telephony/phone";
@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic";
 /** Lifts a block or a spam flag from the Settings list. */
 export async function POST(req: Request): Promise<Response> {
   if (!(await isOperator())) return new Response("Unauthorized", { status: 401 });
+  // Settings change the live assistant on the next call: the admin code only (Pavan, 2026-12-03).
+  if (!(await isAdmin())) return new Response("Only the admin access code can change settings.", { status: 403 });
   const env = readEnv();
   const back = new URL("/settings", env.publicBaseUrl);
   back.hash = "spam";

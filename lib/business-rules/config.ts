@@ -153,9 +153,34 @@ export const AlertSettings = z.object({
   dailySummary: z.boolean(),
   /** When it goes out, in the business's time zone. */
   dailySummaryTime: CLOCK,
+  /**
+   * One afternoon email, only when a "ready to talk" or urgent caller still hasn't been called
+   * (Pavan, 2026-12-03: at most a couple of reminder emails a day; the console does the reminding).
+   */
+  afternoonCheck: z.boolean().default(true),
+  afternoonCheckTime: CLOCK.default("14:00"),
 });
 export type AlertSettings = z.infer<typeof AlertSettings>;
-export const DEFAULT_ALERTS: AlertSettings = { holdLikelySpam: true, dailySummary: true, dailySummaryTime: "08:00" };
+export const DEFAULT_ALERTS: AlertSettings = {
+  holdLikelySpam: true,
+  dailySummary: true,
+  dailySummaryTime: "08:00",
+  afternoonCheck: true,
+  afternoonCheckTime: "14:00",
+};
+
+/**
+ * Who Amy hands a caller to ("Send to Josh"): the button opens a ready-written text or email on her own
+ * phone, so nothing extra is sent from here. His number and email are optional; without them she picks
+ * him from her contacts. Josh owns all of this office's companies, so he is the default.
+ */
+export const FollowUpSettings = z.object({
+  sendTo: z.string().min(1).max(40).default("Josh"),
+  sendToPhone: E164.optional(),
+  sendToEmail: z.string().trim().toLowerCase().email().max(120).optional(),
+});
+export type FollowUpSettings = z.infer<typeof FollowUpSettings>;
+export const DEFAULT_FOLLOW_UP: FollowUpSettings = { sendTo: "Josh" };
 
 /**
  * What the assistant says about danger it can't fix: a downed power line goes
@@ -214,6 +239,7 @@ export const BusinessConfig = z.object({
   closures: z.array(ClosedDay).max(60).default([]),
   screening: ScreeningSettings.default(DEFAULT_SCREENING),
   alerts: AlertSettings.default(DEFAULT_ALERTS),
+  followUp: FollowUpSettings.default(DEFAULT_FOLLOW_UP),
   safety: SafetySettings.default(DEFAULT_SAFETY),
   ai: z.object({
     mode: AiMode,

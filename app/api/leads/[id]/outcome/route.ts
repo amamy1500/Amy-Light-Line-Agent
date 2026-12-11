@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { transitionLead, type LeadState } from "@/lib/db";
 import { completeOpenCallback } from "@/lib/db/dashboard";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { UUID } from "@/lib/server/forms";
@@ -38,15 +38,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   const db = await getDb();
+  const who = (await currentViewer())?.name ?? "operator";
   try {
     await transitionLead(db, {
       leadId: id,
       to: to as LeadState,
       actorType: "user",
-      actorId: "operator",
+      actorId: who,
       amountCents: to === "won" && dollars !== null ? Math.round(dollars * 100) : null,
     });
-    await completeOpenCallback(db, id, "operator");
+    await completeOpenCallback(db, id, who);
   } catch (error) {
     const message = (error as Error).message;
     page.searchParams.set(

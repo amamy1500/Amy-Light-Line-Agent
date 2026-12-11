@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { SubmitGuard } from "@/app/_components/client";
 import { Shell } from "@/app/_components/shell";
 import { Icon, Notice, Section, Switch } from "@/app/_components/ui";
 import { IntakeField, parseBusinessConfig } from "@/lib/business-rules/config";
-import { isOperator } from "@/lib/server/auth";
+import { isAdmin, isOperator } from "@/lib/server/auth";
 import { AI_MODE_COPY, AI_MODES, consoleChrome } from "@/lib/server/console";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
@@ -87,6 +88,7 @@ export default async function Settings({
   searchParams: Promise<{ company?: string; saved?: string; error?: string; failed?: string }>;
 }) {
   if (!(await isOperator())) redirect("/login");
+  const admin = await isAdmin();
   const params = await searchParams;
   const db = await getDb();
   const chrome = await consoleChrome(db);
@@ -123,7 +125,13 @@ export default async function Settings({
         </div>
       </div>
       {params.error && !params.failed && <Notice tone="bad">{params.error}</Notice>}
+      {!admin && (
+        <Notice tone="ok">
+          These settings change how the assistant answers real calls, so they&apos;re view-only here. To change one, ask Pavan.
+        </Notice>
+      )}
 
+      <fieldset className="settings-lock" disabled={!admin}>
       <div className="settings">
         <nav className="subnav" aria-label="Settings sections">
           <a href="#answering"><Icon name="phone" size={15} /> Who answers</a>
@@ -141,6 +149,7 @@ export default async function Settings({
         <div>
           <Section id="answering" icon="phone" title="Who answers" lead="Who picks up first, and whether callers can be put through to you." scope="All companies">
             <SectionForm section="answering" saved={saved("answering")} error={failed("answering")}>
+              <SubmitGuard checks={[{ name: "mode", when: "equals", value: "off", message: "Turn the assistant off? From the next call it won't answer, and callers only get voicemail." }]} />
               <div className="choices" role="radiogroup" aria-label="Who answers">
                 {AI_MODES.map((m) => (
                   <label key={m} className="choice">
@@ -177,6 +186,7 @@ export default async function Settings({
 
           <Section id="owner" icon="user" title="Owner & ring phone" lead="Who the assistant works for and whose phone rings. When someone new takes over the phones, change it here." scope="All companies">
             <SectionForm section="owner" saved={saved("owner")} error={failed("owner")}>
+              <SubmitGuard checks={[{ name: "ring_phone", when: "changed", message: "Change the phone that rings first? The next caller rings this number." }]} />
               <Row label="First name" htmlFor="owner_first_name" hint="Callers hear it: “I'll make sure Amy calls you back.”">
                 <input id="owner_first_name" name="owner_first_name" className="field" defaultValue={config.brand.ownerFirstName} maxLength={30} required />
               </Row>
@@ -251,8 +261,18 @@ export default async function Settings({
                 })}
               </div>
               <p className="meta" style={{ margin: 0 }}>
-                {config.callbackHours?.length ? "" : "Not set: callers can pick any time. "}A day switched off gets no callbacks.
+                {config.callbackHours?.length ? "" : "Not set: callers can pick any time. "}A day switched off gets no callbacks. “No answer” and “Remind me”
+                bring a caller back inside these hours.
               </p>
+              <Row label="Send callers to" htmlFor="send_to" hint="The “Send to …” button on each caller writes a message to this person.">
+                <input id="send_to" name="send_to" type="text" className="field" maxLength={40} defaultValue={config.followUp.sendTo} />
+              </Row>
+              <Row label={`${config.followUp.sendTo}'s cell (optional)`} htmlFor="send_to_phone" hint="Fills in the text message, so Amy doesn't have to pick him from her contacts.">
+                <input id="send_to_phone" name="send_to_phone" type="tel" className="field" defaultValue={config.followUp.sendToPhone ? formatUsPhone(config.followUp.sendToPhone) : ""} />
+              </Row>
+              <Row label={`${config.followUp.sendTo}'s email (optional)`} htmlFor="send_to_email" hint="Fills in the email version of the message.">
+                <input id="send_to_email" name="send_to_email" type="email" className="field" defaultValue={config.followUp.sendToEmail ?? ""} />
+              </Row>
             </SectionForm>
           </Section>
 
@@ -319,9 +339,23 @@ export default async function Settings({
                 label="Don't text me about likely spam"
                 hint="Only when the call looked like spam AND left nothing a customer would say. Anything else still texts you."
               />
-              <Switch name="daily_summary" defaultChecked={config.alerts.dailySummary} label="Send a daily summary of those calls" hint="One text a day with a count and a link, so a misjudged caller is still in front of you." />
-              <Row label="Summary time" htmlFor="daily_summary_time">
+              <Switch
+                name="daily_summary"
+                defaultChecked={config.alerts.dailySummary}
+                label="Send the morning list"
+                hint="One email, only when someone is waiting: who to call, who's with Josh, and any likely spam to glance at."
+              />
+              <Row label="Morning list time" htmlFor="daily_summary_time">
                 <input id="daily_summary_time" name="daily_summary_time" type="time" className="field" defaultValue={config.alerts.dailySummaryTime} />
+              </Row>
+              <Switch
+                name="afternoon_check"
+                defaultChecked={config.alerts.afternoonCheck}
+                label="Send an afternoon check"
+                hint="One more email, only if a “ready to talk” or urgent caller still hasn't been called. Never more than one a day."
+              />
+              <Row label="Afternoon check time" htmlFor="afternoon_check_time">
+                <input id="afternoon_check_time" name="afternoon_check_time" type="time" className="field" defaultValue={config.alerts.afternoonCheckTime} />
               </Row>
             </SectionForm>
           </Section>
@@ -477,6 +511,7 @@ export default async function Settings({
           </Section>
         </div>
       </div>
+      </fieldset>
     </Shell>
   );
 }

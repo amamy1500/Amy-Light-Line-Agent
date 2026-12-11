@@ -224,17 +224,22 @@ describe("the daily summary", () => {
     expect(nextDigestAt(new Date("2026-10-23T15:00:00Z"), "America/Chicago").date).toBe("2026-10-24");
   });
 
-  it("is one text with the count, and points at the list", async () => {
+  it("is one morning list with who to call and the likely spam count, and points at the list", async () => {
     const job: ClaimedJob = { id: "00000000-0000-4000-8000-0000000000d1", kind: "daily_digest", subjectId: businessId, tenantId, businessId, attempts: 1 };
-    const held = await processDigest(db, job);
+    // A Wednesday: the list only goes out on days with callback hours.
+    const wednesday = new Date("2026-12-02T14:05:00Z");
+    const first = await processDigest(db, job, wednesday);
+    expect(first.sent).toBe(true);
+    const held = first.held!;
     expect(held).toBeGreaterThanOrEqual(2);
-    expect(await processDigest(db, job)).toBe(held); // a replay queues nothing new
+    await processDigest(db, job, wednesday); // a replay queues nothing new
     const alerts = (await claimPendingAlerts(db, 50)).filter((a) => a.kind === "digest");
     expect(alerts).toHaveLength(1);
     const { subject, body } = renderAlert(alerts[0]!, BASE);
-    expect(subject).toBe(`${alerts[0]!.companyName}: ${held} calls in the last day looked like spam or left no details`);
+    expect(subject).toBe(`${alerts[0]!.companyName}: today's list · Wed, Dec 2`);
     expect(alerts[0]!.companyName).toMatch(/Christmas Light Guys/);
-    expect(body).toContain(`${BASE}/dashboard?view=quiet`);
+    expect(body).toContain(`${held} likely spam`);
+    expect(body).toContain(`${BASE}/dashboard`);
     // The list the link opens: one row per caller (the twice-flagged number made two of the calls).
     expect((await quietLeads(db)).length).toBe(held - 1);
     const scheduled = await db.query<{ n: string | number }>("select count(*) as n from public.job where kind = 'daily_digest'");

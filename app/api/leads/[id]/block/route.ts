@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { blockNumber, unblockNumber } from "@/lib/db/screening";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { UUID } from "@/lib/server/forms";
@@ -36,7 +36,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await unblockNumber(db, lead.tenant_id, lead.contact_phone);
     page.searchParams.set("notice", "Unblocked. Their calls come through again.");
   } else {
-    await blockNumber(db, { tenantId: lead.tenant_id, e164: lead.contact_phone, kind: "manual", reason: "blocked by Amy", days: null, by: "operator" });
+    await blockNumber(db, { tenantId: lead.tenant_id, e164: lead.contact_phone, kind: "manual", reason: "blocked by Amy", days: null, by: (await currentViewer())?.name ?? "operator" });
     page.searchParams.set("notice", "Blocked. Calls from this number are refused before anyone answers.");
   }
   return NextResponse.redirect(page, 303);

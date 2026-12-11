@@ -76,6 +76,34 @@ export interface LeadCard {
   openTaskId: string | null;
   taskPriority: "high" | "normal" | null;
   taskWindow: string | null;
+  /** When the open callback was opened: how long the caller has been waiting. */
+  waitingSince: Date | null;
+  /** Amy's follow-up on the open callback (0011_follow_up). */
+  tries: number;
+  nextTryAt: Date | null;
+  waitingOn: string | null;
+  lastOutcome: string | null;
+  lastActionAt: Date | null;
+  lastActionBy: string | null;
+  dialedAt: Date | null;
+  dialedBy: string | null;
+  calledAgainAt: Date | null;
+  /** What the assistant flagged mid-call ("safety" is danger), and whether someone said "I've got it". */
+  urgentKind: string | null;
+  /** When the latest urgent report came in; "I've got it" covers reports up to when it was tapped. */
+  urgentAt: Date | null;
+  urgentAckAt: Date | null;
+  urgentAckBy: string | null;
+  /** The latest note on the caller. */
+  noteBody: string | null;
+  noteAuthor: string | null;
+  noteAt: Date | null;
+  /** How the last finished callback ended, by whom and when (the Done tab). */
+  doneOutcome: string | null;
+  doneBy: string | null;
+  doneAt: Date | null;
+  /** The caller asked not to be contacted (a note the assistant saved): no Call button. */
+  doNotContact: boolean;
   lastCallState: CallState | null;
   /** When the caller last called (null for a web form with no call), and how many calls the lead has. */
   lastCallAt: Date | null;
@@ -83,6 +111,10 @@ export interface LeadCard {
   transferred: boolean;
   createdAt: Date;
 }
+
+/** What the assistant flagged mid-call, newest first: `u.kind` ("safety" is danger). Shared with the counts. */
+const CARD_JOINS = `left join lateral (select coalesce(o.detail ->> 'urgent', 'urgent') as kind, o.created_at as at from public.outbox o
+                       where o.lead_id = l.id and o.kind = 'urgent' order by o.created_at desc limit 1) u on true`;
 
 const CARD_SELECT = `
   select l.id, l.business_id as "businessId", bz.name as "businessName", bz.kind as "businessKind",
@@ -92,7 +124,15 @@ const CARD_SELECT = `
          (select f.value from public.lead_fact_current f where f.lead_id = l.id and f.field = 'maps_visible') as "mapsVisible",
          l.property_type as "propertyType", l.customer_type as "customerType", l.stated_source as "statedSource",
          l.summary, l.needs_review as "needsReview", l.compliance,
-         t.id as "openTaskId", t.priority as "taskPriority", t.due_window as "taskWindow",
+         t.id as "openTaskId", t.priority as "taskPriority", t.due_window as "taskWindow", t.created_at as "waitingSince",
+         coalesce(t.tries, 0) as tries, t.next_try_at as "nextTryAt", t.waiting_on as "waitingOn", t.last_outcome as "lastOutcome",
+         t.last_action_at as "lastActionAt", t.last_action_by as "lastActionBy", t.dialed_at as "dialedAt", t.dialed_by as "dialedBy",
+         t.called_again_at as "calledAgainAt",
+         u.kind as "urgentKind", u.at as "urgentAt", l.urgent_ack_at as "urgentAckAt", l.urgent_ack_by as "urgentAckBy",
+         nt.body as "noteBody", nt.author as "noteAuthor", nt.created_at as "noteAt",
+         dn.last_outcome as "doneOutcome", dn.completed_by as "doneBy", dn.completed_at as "doneAt",
+         exists (select 1 from public.lead_fact f where f.lead_id = l.id and f.field = 'notes'
+                  and f.value ~* '(do not contact|take (me|us) off|remove (me|us) from|don''?t (call|contact) (me|us) (again|anymore|any more))') as "doNotContact",
          lc.state as "lastCallState", lc.started_at as "lastCallAt",
          (select count(*)::int from public.call x where x.lead_id = l.id) as "callCount",
          exists (select 1 from public.call x where x.lead_id = l.id and x.state = 'transferred') as transferred,
@@ -101,13 +141,23 @@ const CARD_SELECT = `
     join public.business bz on bz.id = l.business_id
     left join public.campaign c on c.id = l.campaign_id
     left join public.task t on t.lead_id = l.id and t.kind = 'callback' and t.status = 'open'
+    ${CARD_JOINS}
+    left join lateral (select n.body, n.author, n.created_at from public.lead_note n where n.lead_id = l.id order by n.created_at desc, n.id desc limit 1) nt on true
+    left join lateral (select d.last_outcome, d.completed_by, d.completed_at from public.task d
+                        where d.lead_id = l.id and d.kind = 'callback' and d.status = 'done' order by d.completed_at desc limit 1) dn on true
     left join lateral (select x.state, x.started_at from public.call x where x.lead_id = l.id order by x.started_at desc limit 1) lc on true`;
 
 // ---------------------------------------------------------------- the calls inbox
 
-/** The inbox tabs: who's waiting, who's been followed up, the outcomes, and the noise. */
-export type InboxView = "waiting" | "followed_up" | "won" | "lost" | "noise" | "all";
-export const INBOX_VIEWS: InboxView[] = ["waiting", "followed_up", "won", "lost", "noise", "all"];
+/**
+ * The inbox tabs (Pavan, 2026-12-03): who to call now, who's with Josh, who comes back later, what's done,
+ * and the noise. Every caller with an open callback is in exactly one of the first three.
+ */
+export type InboxView = "needs_you" | "waiting_on" | "later" | "done" | "noise" | "all";
+export const INBOX_VIEWS: InboxView[] = ["needs_you", "waiting_on", "later", "done", "noise", "all"];
+
+/** Old tab names still in bookmarks and emails. */
+export const LEGACY_VIEWS: Record<string, InboxView> = { waiting: "needs_you", followed_up: "done", won: "done", lost: "done", quiet: "noise" };
 
 /** Quick filters that narrow any view. */
 export type InboxFilter = "urgent" | "hot" | "site_visit" | "price" | "business" | "returning" | "review";
@@ -120,15 +170,45 @@ export const INBOX_SORTS: InboxSort[] = ["priority", "newest", "oldest"];
  * Which leads each tab holds. `l` is the lead, `t` its open callback (if any). Fixed SQL, never user text.
  * The overview counts with the same fragments, so its numbers always match the tabs.
  */
+const NOISE = "(l.state in ('spam', 'duplicate') or (t.id is null and l.state = 'new' and l.intent in ('not_a_lead', 'unknown')))";
+
 export const VIEW_WHERE: Record<InboxView, string> = {
-  waiting: "t.id is not null",
-  followed_up: "t.id is null and l.state in ('attempted', 'connected', 'qualified', 'quoted', 'booked')",
-  won: "l.state = 'won'",
-  lost: "l.state = 'lost'",
+  // An open callback that's due: not handed to someone else, not hidden until later.
+  needs_you: "(t.id is not null and t.waiting_on is null and (t.next_try_at is null or t.next_try_at <= now()))",
+  waiting_on: "(t.id is not null and t.waiting_on is not null)",
+  later: "(t.id is not null and t.waiting_on is null and t.next_try_at > now())",
+  done: `(t.id is null and not ${NOISE})`,
   // Spam, duplicates, and calls that left nothing a customer would say (held for the daily summary).
-  noise: "(l.state in ('spam', 'duplicate') or (t.id is null and l.state = 'new' and l.intent in ('not_a_lead', 'unknown')))",
+  noise: NOISE,
   all: "true",
 };
+
+/** Danger reported and not yet taken ("I've got it" or finishing the caller), per report (u = the latest one). */
+export const DANGER_SQL = "(u.kind = 'safety' and (l.urgent_ack_at is null or l.urgent_ack_at < u.at))";
+
+/** A caller untouched this long (no call, no tap, no new call from them) goes to "Waiting over a week". */
+export const STALE_DAYS = 7;
+
+/**
+ * True for an open callback with no sign of life for STALE_DAYS (Pavan, 2026-12-03: old callers were stuck at the
+ * top for weeks). They stay on the list, never closed on their own, but below everyone fresh, in their own group.
+ * `now` is a SQL expression: now() on the page, a bound parameter in the emails.
+ */
+export function staleSql(now = "now()"): string {
+  return `(greatest(t.created_at, coalesce(t.called_again_at, t.created_at), coalesce(t.last_action_at, t.created_at)) < ${now} - interval '${STALE_DAYS} days')`;
+}
+
+/**
+ * Amy's order (docs/research/follow-up-console.md): danger nobody has taken yet, then other urgent reports,
+ * then "ready to talk", then whoever has waited longest; last, anyone untouched for a week (their own group).
+ * Used by the list, the overview and the emails.
+ */
+export function needsYouOrder(now = "now()"): string {
+  return `case when ${DANGER_SQL} then 0 when ${staleSql(now)} then 4
+               when u.kind is not null then 1 when l.intent = 'hot' then 2 else 3 end,
+          coalesce(t.created_at, l.created_at) asc`;
+}
+export const NEEDS_YOU_ORDER = needsYouOrder();
 
 const FILTER_WHERE: Record<InboxFilter, string> = {
   // The assistant flagged the call mid-conversation (danger, a problem, a complaint, an official).
@@ -143,10 +223,9 @@ const FILTER_WHERE: Record<InboxFilter, string> = {
 };
 
 const SORT_ORDER: Record<InboxSort, string> = {
-  // Open callbacks first, hottest first, then high priority, then newest: the order Amy works them in.
-  priority: `(t.id is not null) desc,
-             case l.intent when 'hot' then 0 when 'warm' then 1 when 'unknown' then 2 when 'cold' then 3 else 4 end,
-             (t.priority = 'high') desc nulls last, l.created_at desc`,
+  // Open callbacks first, in the order Amy works them; "Later" by when each comes back.
+  // Only a retry still ahead orders "Later"; one that has come due sorts like everyone else on "Needs you".
+  priority: `(t.id is not null) desc, (case when t.next_try_at > now() then t.next_try_at end) asc nulls first, ${NEEDS_YOU_ORDER}`,
   newest: "l.created_at desc",
   oldest: "l.created_at asc",
 };
@@ -154,7 +233,7 @@ const SORT_ORDER: Record<InboxSort, string> = {
 export interface InboxQuery {
   view: InboxView;
   filters: InboxFilter[];
-  /** Matches name, address, what they want, the summary, or any 3+ digits of the phone number. */
+  /** Matches name, address, what they want, the summary, a note, or any 3+ digits of the phone number. */
   search: string;
   sort: InboxSort;
   businessId: string | null;
@@ -185,7 +264,8 @@ export async function inbox(db: Queryable, q: InboxQuery): Promise<Inbox> {
       phone = ` or regexp_replace(coalesce(l.contact_phone, ''), '[^0-9]', '', 'g') like $${params.length}`;
     }
     where.push(
-      `(l.contact_name ilike ${text} or l.address ilike ${text} or l.service_wanted ilike ${text} or l.summary ilike ${text}${phone})`,
+      `(l.contact_name ilike ${text} or l.address ilike ${text} or l.service_wanted ilike ${text} or l.summary ilike ${text}
+        or exists (select 1 from public.lead_note n where n.lead_id = l.id and n.body ilike ${text})${phone})`,
     );
   }
   for (const f of new Set(q.filters)) where.push(FILTER_WHERE[f]);
@@ -197,6 +277,7 @@ export async function inbox(db: Queryable, q: InboxQuery): Promise<Inbox> {
       `select ${INBOX_VIEWS.map((v) => `count(*) filter (where ${VIEW_WHERE[v]}) as "${v}"`).join(", ")}
          from public.lead l
          left join public.task t on t.lead_id = l.id and t.kind = 'callback' and t.status = 'open'
+         ${CARD_JOINS}
         where ${base}`,
       params,
     ),
@@ -227,23 +308,38 @@ export async function leadQueue(db: Queryable, opts: { businessId?: string | nul
 export interface QueueCard extends LeadCard {
   /** The assistant flagged the call urgent mid-conversation. */
   urgent: boolean;
-  /** When the callback was opened: how long the caller has been waiting. */
   waitingSince: Date;
 }
 
-/**
- * The overview's "Needs you now": open callbacks, urgent first, then the hottest, then whoever has
- * waited longest (the inbox's priority order puts the newest first; here the clock matters most).
- */
-export async function callbackQueue(db: Queryable, limit = 5): Promise<QueueCard[]> {
-  const { rows } = await db.query<QueueCard>(
-    `select c.*, tk.created_at as "waitingSince",
-            exists (select 1 from public.outbox o where o.lead_id = c.id and o.kind = 'urgent') as urgent
-       from (${CARD_SELECT} where t.id is not null) c
-       join public.task tk on tk.id = c."openTaskId"
-      order by urgent desc, (c.intent = 'hot') desc, tk.created_at asc
-      limit $1`,
-    [limit],
+/** The overview's "Needs you now": the top of the "Needs you" tab, in the same order, on the page's clock. */
+export async function callbackQueue(db: Queryable, limit = 5, now: Date = new Date()): Promise<QueueCard[]> {
+  const { rows } = await db.query<LeadCard>(
+    `${CARD_SELECT}
+      where t.id is not null and t.waiting_on is null and (t.next_try_at is null or t.next_try_at <= $2::timestamptz)
+      order by ${needsYouOrder("$2::timestamptz")} limit $1`,
+    [limit, now.toISOString()],
+  );
+  return rows.map((r) => ({ ...r, urgent: r.urgentKind !== null, waitingSince: r.waitingSince ?? r.createdAt }));
+}
+
+/** Danger nobody has taken yet ("I've got it"): shown on every page until someone does. */
+export async function unclaimedDanger(db: Queryable, days = 7): Promise<LeadCard[]> {
+  const { rows } = await db.query<LeadCard>(
+    `${CARD_SELECT} where ${DANGER_SQL} and l.state not in ('spam', 'duplicate')
+                      and t.id is not null and u.at > now() - make_interval(days => $1::int)
+      order by l.created_at desc limit 5`,
+    [days],
+  );
+  return rows;
+}
+
+/** The caller Amy last tapped Call for and hasn't logged yet: "How did it go?". */
+export async function awaitingOutcome(db: Queryable, by: string | null, withinHours = 12): Promise<LeadCard[]> {
+  const { rows } = await db.query<LeadCard>(
+    `${CARD_SELECT} where t.dialed_at is not null and t.dialed_at > now() - make_interval(hours => $1::int)
+                      and ($2::text is null or t.dialed_by = $2::text)
+      order by t.dialed_at desc limit 3`,
+    [withinHours, by],
   );
   return rows;
 }
@@ -284,6 +380,7 @@ export interface TimelineRow {
   id: number;
   type: string;
   actorType: string;
+  actorId: string | null;
   payload: Record<string, unknown>;
   occurredAt: Date;
 }
@@ -366,7 +463,7 @@ export async function leadDetail(db: Queryable, id: string): Promise<LeadDetail 
       [id],
     ),
     db.query<TimelineRow>(
-      `select e.id, e.type, e.actor_type as "actorType", e.payload, e.occurred_at as "occurredAt"
+      `select e.id, e.type, e.actor_type as "actorType", e.actor_id as "actorId", e.payload, e.occurred_at as "occurredAt"
          from public.event e
         where (e.aggregate_type = 'lead' and e.aggregate_id = $1)
            or (e.aggregate_type = 'call' and e.aggregate_id in (select id from public.call where lead_id = $1))
@@ -424,7 +521,7 @@ export async function businessById(db: Queryable, businessId: string): Promise<B
 
 export interface OfficeBusiness extends BusinessRow {
   kind: "company" | "front_desk";
-  /** Open callbacks waiting for Amy. */
+  /** Callers on Amy's "Needs you" list (due now, not with Josh, not hidden until later). */
   waiting: number;
 }
 
@@ -432,7 +529,8 @@ export interface OfficeBusiness extends BusinessRow {
 export async function officeBusinesses(db: Queryable): Promise<OfficeBusiness[]> {
   const { rows } = await db.query<OfficeBusiness & { waiting: string | number }>(
     `select b.tenant_id as "tenantId", b.id as "businessId", b.name, b.kind, bc.config, bc.version,
-            (select count(*) from public.task t where t.business_id = b.id and t.kind = 'callback' and t.status = 'open') as waiting
+            (select count(*) from public.task t where t.business_id = b.id and t.kind = 'callback' and t.status = 'open'
+                and t.waiting_on is null and (t.next_try_at is null or t.next_try_at <= now())) as waiting
        from public.business b join public.business_config bc on bc.business_id = b.id and bc.active
       order by (b.kind = 'front_desk'), b.created_at`,
   );

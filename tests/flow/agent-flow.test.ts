@@ -222,8 +222,9 @@ describe("the Amy-ignores-the-call demo", () => {
     );
     expect(Number(stored.rows[0]!.sessions)).toBe(2);
     expect(leadAlert.transcript).toHaveLength(Number(stored.rows[0]!.turns));
+    // No per-lead "still waiting" email any more (2026-12-03): the console reminds; the afternoon check covers it.
     const escalation = await db.query<{ n: string | number }>("select count(*) as n from public.job where kind = 'callback_escalation'");
-    expect(Number(escalation.rows[0]!.n)).toBe(1);
+    expect(Number(escalation.rows[0]!.n)).toBe(0);
 
     // 12. Replays change nothing.
     expect((await postCall(call, first, `conv_${call}`, [])).status).toBe(200);

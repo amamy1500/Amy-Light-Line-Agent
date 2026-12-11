@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CopyButton } from "@/app/_components/client";
+import { CallButton, CopyButton, UndoBar } from "@/app/_components/client";
+import { HandOffPanel } from "@/app/_components/handoff";
+import { placeOf } from "@/app/_components/lead-row";
 import { displayName } from "@/app/_components/lead-card";
 import { Shell } from "@/app/_components/shell";
 import { Icon, Notice } from "@/app/_components/ui";
@@ -10,7 +12,12 @@ import { callbackWindow } from "@/lib/business-rules/quiet-hours";
 import { callbackTarget } from "@/lib/db/callback";
 import { businessById, leadDetail, officeBusinesses, primaryBusiness } from "@/lib/db/dashboard";
 import { findBlock } from "@/lib/db/screening";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isOperator } from "@/lib/server/auth";
+import { readEnv } from "@/lib/server/env";
+import { BUTTON, DONE_LABEL } from "@/lib/server/follow-up-copy";
+import { waitBadge } from "@/lib/server/follow-up-view";
+import { leadNotes } from "@/lib/db/follow-up";
+import { backAtLabel, remindOptions } from "@/lib/business-rules/follow-up-times";
 import { consoleChrome } from "@/lib/server/console";
 import { getDb } from "@/lib/server/db";
 import { UUID } from "@/lib/server/forms";
@@ -23,14 +30,8 @@ export const dynamic = "force-dynamic";
 const time = (d: Date, tz: string) =>
   new Date(d).toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-const OUTCOMES = [
-  ["attempted", "Left a voicemail"],
-  ["connected", "Talked"],
-  ["quoted", "Quoted"],
-  ["booked", "Booked"],
-  ["lost", "Not going ahead"],
-  ["spam", "Not a customer"],
-] as const;
+/** The follow-up taps on a caller's page, in the order Amy reaches for them. */
+const TAPS = ["talked", "no_answer", "voicemail", "booked", "not_interested", "spam"] as const;
 
 /** Where the lead stands, as the header's status badge says it. */
 const STATE_LABEL: Record<string, string> = {
@@ -50,11 +51,11 @@ export default async function LeadPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ eng?: string; error?: string; notice?: string }>;
+  searchParams: Promise<{ eng?: string; error?: string; notice?: string; undo?: string; sent?: string }>;
 }) {
   if (!(await isOperator())) redirect("/login");
   const { id } = await params;
-  const { eng, error, notice } = await searchParams;
+  const { eng, error, notice, undo, sent } = await searchParams;
   if (!UUID.test(id)) notFound();
   const db = await getDb();
   const detail = await leadDetail(db, id);
@@ -70,7 +71,13 @@ export default async function LeadPage({
   const { card } = detail;
   const currentFacts = detail.facts.filter((f) => f.current);
   const olderFacts = detail.facts.filter((f) => !f.current);
-  const [block, chrome, target] = await Promise.all([findBlock(db, business.tenantId, card.contactPhone), consoleChrome(db), callbackTarget(db, id)]);
+  const [block, chrome, target, notes, viewer] = await Promise.all([
+    findBlock(db, business.tenantId, card.contactPhone),
+    consoleChrome(db),
+    callbackTarget(db, id),
+    leadNotes(db, id),
+    currentViewer(),
+  ]);
   if (!chrome) notFound();
   const brief = callbackBrief(detail, config.brand.ownerFirstName, config.brand.spokenName, {
     callback: callbackCaller(config),
@@ -86,6 +93,22 @@ export default async function LeadPage({
   const statusTone = card.state === "won" ? "ok" : card.state === "new" ? (card.intent === "hot" ? "hot" : card.intent === "warm" ? "warm" : "") : "";
   const mapsLink = card.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(card.address)}` : null;
   const sessions = detail.sessions.filter((s) => s.transcript?.length);
+  const now = new Date();
+  const place = placeOf(card, now);
+  const back = `/leads/${id}`;
+  const remind = remindOptions(config, now);
+  const sendTo = config.followUp.sendTo;
+  const canCall = Boolean(phone) && !card.doNotContact;
+  const where =
+    place === "needs_you"
+      ? `On your list · ${waitBadge(card, now).label.toLowerCase()}`
+      : place === "later" && card.nextTryAt
+        ? `Comes back ${backAtLabel(new Date(card.nextTryAt), now, tz)}`
+        : place === "waiting_on"
+          ? `Waiting on ${card.waitingOn}`
+          : place === "done"
+            ? `Done${card.doneOutcome ? `: ${(DONE_LABEL[card.doneOutcome] ?? card.doneOutcome).toLowerCase()}` : ""}${card.doneBy ? ` by ${card.doneBy}` : ""}`
+            : "In spam";
 
   return (
     <Shell active="calls" chrome={chrome} className="has-call-bar">
@@ -121,11 +144,7 @@ export default async function LeadPage({
           </span>
         </div>
         <div className="lead-actions">
-          {phone && (
-            <a className="btn primary" href={`tel:${phone}`}>
-              <Icon name="phone" size={16} /> Call {firstName ?? formatUsPhone(phone)}
-            </a>
-          )}
+          {canCall && phone && <CallButton leadId={id} phone={phone} label={`Call ${firstName ?? formatUsPhone(phone)}`} />}
           {phone && <CopyButton text={formatUsPhone(phone)} label="Copy number" />}
           {mapsLink && (
             <a className="btn" href={mapsLink} target="_blank" rel="noreferrer">
@@ -152,8 +171,9 @@ export default async function LeadPage({
         <span className={`window ${window.ok ? "" : "closed"}`}>{window.label}</span>
       </header>
 
-      {error && <Notice tone="bad">{error}</Notice>}
-      {notice && <Notice tone="ok">{notice}</Notice>}
+      {error && <UndoBar message={error} eventId={null} back={back} tone="bad" />}
+      {notice && <UndoBar message={notice} eventId={undo && /^\d+(,\d+){0,99}$/.test(undo) ? undo : null} back={back} />}
+      {sent === id && <HandOffPanel card={card} followUp={config.followUp} from={viewer?.name ?? "Office"} baseUrl={readEnv().publicBaseUrl} close={back} />}
 
       {companies.length > 0 && (
         <section className="block" style={{ marginBottom: 16 }}>
@@ -238,10 +258,58 @@ export default async function LeadPage({
             </div>
           </section>
 
+          <section className="block" aria-labelledby="h-notes">
+            <h2 id="h-notes">
+              <Icon name="note" size={15} /> Notes
+            </h2>
+            <form method="post" action={`/api/leads/${id}/note`} className="note-form wide">
+              <input type="hidden" name="back" value={back} />
+              <label className="sr-only" htmlFor="note-body">
+                Add a note
+              </label>
+              <textarea id="note-body" name="body" rows={2} maxLength={1000} placeholder="e.g. Already helped him. Wants a quote for the garage too." required />
+              <button type="submit" className="btn sm">
+                Save note
+              </button>
+            </form>
+            {notes.length === 0 ? (
+              <p className="meta" style={{ margin: 0 }}>
+                No notes yet. Anything you write here shows on this caller&apos;s row in Calls.
+              </p>
+            ) : (
+              <ul className="notes">
+                {notes.map((n) => (
+                  <li key={n.id}>
+                    <p>{n.body}</p>
+                    <small>
+                      {n.author} · {time(n.createdAt, tz)}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           <section className="block" aria-labelledby="h-conversation">
             <h2 id="h-conversation">
               <Icon name="message" size={15} /> Conversation
             </h2>
+            {sessions.length > 0 && !card.compliance.recordingDeclined && (
+              <div className="listen">
+                <span className="meta">Listen to the call</span>
+                <audio controls preload="none" src={`/api/leads/${id}/audio`}>
+                  Your browser can&apos;t play this recording.
+                </audio>
+              </div>
+            )}
+            {detail.calls.filter((c) => c.hasRecording).map((c) => (
+              <div className="listen" key={c.id}>
+                <span className="meta">Their voicemail, {time(c.startedAt, tz)}</span>
+                <audio controls preload="none" src={`/api/recordings/${c.id}`}>
+                  Your browser can&apos;t play this recording.
+                </audio>
+              </div>
+            ))}
             {sessions.length === 0 ? (
               <p className="meta" style={{ margin: 0 }}>
                 {card.compliance.recordingDeclined ? "The caller asked not to be recorded, so there's no transcript." : "No conversation saved for this lead."}
@@ -278,6 +346,7 @@ export default async function LeadPage({
                   <li key={e.id}>
                     <time dateTime={new Date(e.occurredAt).toISOString()}>{time(e.occurredAt, tz)}</time>
                     {EVENT_LABEL[e.type] ?? e.type}
+                    {e.actorType === "user" && e.actorId ? <small className="meta"> · {e.actorId}</small> : null}
                     {engineering && <small className="meta"> · {e.actorType}</small>}
                   </li>
                 ))}
@@ -320,15 +389,71 @@ export default async function LeadPage({
 
         <aside className="col side">
           <section className="block" aria-labelledby="h-outcome">
-            <h2 id="h-outcome">Log what happened</h2>
-            <form method="post" action={`/api/leads/${id}/outcome`}>
-              <div className="outcome-grid">
-                {OUTCOMES.map(([value, label]) => (
-                  <button key={value} type="submit" name="to" value={value}>
-                    {label}
-                  </button>
-                ))}
-              </div>
+            <h2 id="h-outcome">What happened?</h2>
+            <p className={`where ${place}`}>{where}</p>
+            {(place === "needs_you" || place === "later" || place === "waiting_on") && (
+              <>
+                <form method="post" action={`/api/leads/${id}/follow-up`}>
+                  <input type="hidden" name="back" value={back} />
+                  <div className="outcome-grid">
+                    {TAPS.map((k) => (
+                      <button key={k} type="submit" name="action" value={k}>
+                        {BUTTON[k]}
+                      </button>
+                    ))}
+                  </div>
+                </form>
+                <form method="post" action={`/api/leads/${id}/follow-up`} className="menu-line">
+                  <input type="hidden" name="back" value={back} />
+                  {place === "waiting_on" ? (
+                    <>
+                      <button type="submit" name="action" value="handled" className="btn sm good">
+                        <Icon name="check" size={14} /> {card.waitingOn} handled it
+                      </button>
+                      <button type="submit" name="action" value="back" className="btn sm">
+                        Back to my list
+                      </button>
+                    </>
+                  ) : (
+                    <button type="submit" name="action" value="sent_on" className="btn sm">
+                      <Icon name="send" size={14} /> Send to {sendTo}
+                    </button>
+                  )}
+                  {place === "later" && (
+                    <button type="submit" name="action" value="now" className="btn sm">
+                      Bring back now
+                    </button>
+                  )}
+                </form>
+                {place !== "waiting_on" && (
+                  <form method="post" action={`/api/leads/${id}/follow-up`} className="menu-line">
+                    <input type="hidden" name="back" value={back} />
+                    <input type="hidden" name="action" value="later" />
+                    <span className="menu-head inline">
+                      <Icon name="snooze" size={14} /> Remind me
+                    </span>
+                    {remind.map((o) => (
+                      <button key={o.key} type="submit" name="remind" value={o.key} className="btn sm">
+                        {o.label}
+                      </button>
+                    ))}
+                  </form>
+                )}
+              </>
+            )}
+            {(place === "done" || place === "noise") && (
+              <form method="post" action={`/api/leads/${id}/follow-up`} className="menu-line">
+                <input type="hidden" name="back" value={back} />
+                <button type="submit" name="action" value="reopened" className="btn sm">
+                  {place === "noise" ? "Not spam: put on my list" : "Put back on my list"}
+                </button>
+              </form>
+            )}
+            <h3 className="stage-head">Sales stage</h3>
+            <form method="post" action={`/api/leads/${id}/outcome`} className="menu-line">
+              <button type="submit" name="to" value="quoted" className="btn sm">
+                Quoted
+              </button>
             </form>
             <form method="post" action={`/api/leads/${id}/outcome`} className="won-row">
               <input type="hidden" name="to" value="won" />
@@ -338,7 +463,7 @@ export default async function LeadPage({
               </button>
             </form>
             <p className="meta" style={{ margin: "10px 0 0" }}>
-              Logging an outcome closes the callback, so the lead leaves “Waiting”.
+              Every tap can be undone. “No answer” and “Left voicemail” bring them back later today or next morning.
             </p>
           </section>
 
@@ -396,11 +521,9 @@ export default async function LeadPage({
         </aside>
       </div>
 
-      {phone && (
+      {canCall && phone && (
         <div className="call-bar">
-          <a className="btn primary" href={`tel:${phone}`}>
-            <Icon name="phone" size={16} /> Call {firstName ?? formatUsPhone(phone)}
-          </a>
+          <CallButton leadId={id} phone={phone} label={`Call ${firstName ?? formatUsPhone(phone)}`} />
           {mapsLink && (
             <a className="btn" href={mapsLink} target="_blank" rel="noreferrer" aria-label="Open the address in Google Maps">
               <Icon name="pin" size={16} />

@@ -13,8 +13,10 @@ export interface AppEnv {
   /** Server-only Postgres URL (Supabase). Absent in development → embedded database. */
   databaseUrl: string | undefined;
   pgliteDir: string | undefined;
-  /** Shared secret for the operator dashboard until per-user sign-in lands. */
+  /** The admin access code (Pavan): everything, including Settings and System health. */
   operatorToken: string | undefined;
+  /** The office access code (Amy, Josh): calls, notes, answers to approve; Settings read-only. Absent: admin only. */
+  officeToken: string | undefined;
   /** "live" sends real texts/emails; anything else records them as simulated. */
   alertMode: "live" | "simulate";
   /** The Gmail account lead emails are sent from and its Google app password; used before Resend when both are set. */
@@ -65,6 +67,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     databaseUrl: blank(source.DATABASE_URL),
     pgliteDir: blank(source.PGLITE_DIR),
     operatorToken: blank(source.OPERATOR_TOKEN),
+    officeToken: blank(source.OFFICE_TOKEN),
     alertMode: source.ALERT_MODE === "live" ? "live" : "simulate",
     gmailUser: blank(source.GMAIL_USER),
     // Google shows app passwords in four groups ("abcd efgh ijkl mnop"); the spaces are not part of it.

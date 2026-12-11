@@ -73,7 +73,8 @@ export interface BriefPeople {
   propertyLines?: boolean;
 }
 
-const DO_NOT_CONTACT = /\b(do not contact|don'?t (call|contact)|take (me|us) off|remove (me|us))\b/i;
+// A real request to stop, not "don't call before 5" (review, 2026-12-11): the assistant saves "do not contact".
+const DO_NOT_CONTACT = /\b(do not contact|take (me|us) off|remove (me|us) from|don'?t (call|contact) (me|us) (again|anymore|any more))\b/i;
 
 export function callbackBrief(detail: LeadDetail, owner: string, company: string, people: BriefPeople = {}): CallbackBrief {
   const { card } = detail;

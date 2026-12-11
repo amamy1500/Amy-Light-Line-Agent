@@ -6,7 +6,8 @@ import { Notice, Section, StatTile } from "@/app/_components/ui";
 import { parseBusinessConfig } from "@/lib/business-rules/config";
 import { primaryBusiness } from "@/lib/db/dashboard";
 import { recentEvents, traffic, unansweredQuestions, type Traffic } from "@/lib/db/system";
-import { isOperator } from "@/lib/server/auth";
+import { isAdmin, isOperator } from "@/lib/server/auth";
+import { EMAIL_LIMITS, emailUsage, SUMMARY_PAUSE_AT, summariesPaused } from "@/lib/db/email-budget";
 import { consoleChrome } from "@/lib/server/console";
 import { getDb } from "@/lib/server/db";
 import { isPlaceholderNumber, type CheckState } from "@/lib/server/readiness";
@@ -67,6 +68,8 @@ function TrafficTiles({ label, t, owner }: { label: string; t: Traffic; owner: s
 
 export default async function SystemPage() {
   if (!(await isOperator())) redirect("/login");
+  // What's wired up and what's failing is for whoever can fix it (Pavan, 2026-12-03).
+  if (!(await isAdmin())) redirect("/overview");
   const db = await getDb();
   const [business, chrome] = await Promise.all([primaryBusiness(db), consoleChrome(db)]);
   if (!business || !chrome) {
@@ -77,12 +80,13 @@ export default async function SystemPage() {
     );
   }
   const config = parseBusinessConfig(business.config);
-  const [status, day, week, questions, events] = await Promise.all([
+  const [status, day, week, questions, events, emails] = await Promise.all([
     systemStatus(db, config),
     traffic(db, 24),
     traffic(db, 24 * 7),
     unansweredQuestions(db),
     recentEvents(db),
+    emailUsage(db),
   ]);
   const { env, lines, recipients, checks, incidents, alerts, jobs, tools, problems } = status;
   const missing = status.missing.length;
@@ -169,6 +173,13 @@ export default async function SystemPage() {
             ? "nobody yet."
             : recipients.map((r) => `${r.channel === "email" ? r.address : formatUsPhone(r.address)} (${r.channel}, ${r.company})`).join(" · ")}{" "}
           {env.alertMode === "live" ? "Sent for real." : "Simulate mode: recorded here, not sent."} Change them in <Link href="/settings#alerts">Settings → Alerts</Link>.
+        </p>
+        <p className="sub" style={{ marginTop: 6 }}>
+          Email allowance: {emails.today} of {EMAIL_LIMITS.day} sent today · {emails.month.toLocaleString("en-US")} of{" "}
+          {EMAIL_LIMITS.month.toLocaleString("en-US")} this month.{" "}
+          {summariesPaused(emails)
+            ? "Running low, so the morning list and afternoon check are paused; new-caller and danger emails still go out."
+            : `The morning list and afternoon check pause at ${SUMMARY_PAUSE_AT.day} a day, so new-caller and danger emails always have room.`}
         </p>
       </Section>
 

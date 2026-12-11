@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { assignBusiness } from "@/lib/db/agent";
-import { isOperator } from "@/lib/server/auth";
+import { currentViewer, isOperator } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { readEnv } from "@/lib/server/env";
 import { UUID } from "@/lib/server/forms";
@@ -36,7 +36,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.redirect(page, 303);
   }
   try {
-    const result = await assignBusiness(db, { callSid: rows[0].sid, businessId: business, how: "amy_assigned", actor: "operator" });
+    const result = await assignBusiness(db, { callSid: rows[0].sid, businessId: business, how: "amy_assigned", actor: (await currentViewer())?.name ?? "operator" });
     // A merge moves the call to the caller's existing lead in that company: show that one.
     if (result.leadId && result.leadId !== id) return NextResponse.redirect(new URL(`/leads/${result.leadId}`, env.publicBaseUrl), 303);
   } catch {

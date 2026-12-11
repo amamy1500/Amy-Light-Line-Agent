@@ -42,6 +42,12 @@ const ICONS = {
   up: "M12 19V5M6 11l6-6 6 6",
   down: "M12 5v14M6 13l6 6 6-6",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  alert: "M12 4l9 16H3zM12 10v4M12 17v.5",
+  note: "M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h5",
+  send: "M4 12l16-8-6 16-2.5-6.5zM11.5 13.5L20 4",
+  undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  snooze: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l2.5 2.5M3 4l3-2M21 4l-3-2",
+  more: "M6 12h.01M12 12h.01M18 12h.01",
 } as const;
 export type IconName = keyof typeof ICONS;
 

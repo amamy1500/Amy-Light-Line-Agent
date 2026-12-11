@@ -3,7 +3,7 @@ import { isRingHours, localDate } from "@/lib/business-rules/routing";
 import { EVALUATION_CRITERIA } from "@/lib/elevenlabs/criteria";
 import { localMinutes, localTimeToUtc } from "@/lib/telephony/hours";
 import { currentCustomerSql } from "./current-customer";
-import { VIEW_WHERE } from "./dashboard";
+import { staleSql, VIEW_WHERE } from "./dashboard";
 import type { Queryable } from "./migrate";
 
 // The overview: what needs Amy now, and how the business is doing over a period she picks.
@@ -103,14 +103,18 @@ export function periodWindow(period: OverviewPeriod, now: Date, timezone: string
 // ---------------------------------------------------------------- what needs Amy now
 
 export interface Attention {
-  /** Open callbacks. */
+  /** Callers on the "Needs you" list: due now, not with Josh, not parked until later. */
   waiting: number;
+  /** ...handed to someone else ("Waiting on Josh"), and parked for later. */
+  withOthers: number;
+  later: number;
   /** ...the hottest callers among them. */
   hotWaiting: number;
   /** ...callers the assistant flagged urgent mid-call. */
   urgentWaiting: number;
-  /** ...waiting more than a day. */
+  /** ...waiting more than a day; untouched for a week ("Waiting over a week" on the list). */
   waitingOverADay: number;
+  stale: number;
   /** When the longest-waiting caller's callback was opened. */
   oldestWaitingSince: Date | null;
   /** Calls tagged "Check what was said". */
@@ -119,13 +123,19 @@ export interface Attention {
   lastCallAt: Date | null;
 }
 
+/** An open callback that's on "Needs you" at `now` (the inbox's needs_you rule, with the page's clock). */
+const DUE = "(t.waiting_on is null and (t.next_try_at is null or t.next_try_at <= $1::timestamptz))";
+
 export async function attention(db: Queryable, now: Date): Promise<Attention> {
   const { rows } = await db.query<Record<keyof Attention, unknown>>(
-    `select count(*)::int as waiting,
-            (count(*) filter (where l.intent = 'hot'))::int as "hotWaiting",
-            (count(*) filter (where exists (select 1 from public.outbox o where o.lead_id = l.id and o.kind = 'urgent')))::int as "urgentWaiting",
-            (count(*) filter (where t.created_at < $1::timestamptz - interval '24 hours'))::int as "waitingOverADay",
-            min(t.created_at) as "oldestWaitingSince",
+    `select (count(*) filter (where ${DUE}))::int as waiting,
+            (count(*) filter (where t.waiting_on is not null))::int as "withOthers",
+            (count(*) filter (where t.waiting_on is null and t.next_try_at > $1::timestamptz))::int as later,
+            (count(*) filter (where ${DUE} and l.intent = 'hot'))::int as "hotWaiting",
+            (count(*) filter (where ${DUE} and exists (select 1 from public.outbox o where o.lead_id = l.id and o.kind = 'urgent')))::int as "urgentWaiting",
+            (count(*) filter (where ${DUE} and t.created_at < $1::timestamptz - interval '24 hours'))::int as "waitingOverADay",
+            (count(*) filter (where ${DUE} and ${staleSql("$1::timestamptz")}))::int as stale,
+            min(t.created_at) filter (where ${DUE}) as "oldestWaitingSince",
             (select count(*)::int from public.lead r where r.needs_review) as "needsReview",
             (select max(c.started_at) from public.call c) as "lastCallAt"
        from public.task t join public.lead l on l.id = t.lead_id
@@ -135,9 +145,12 @@ export async function attention(db: Queryable, now: Date): Promise<Attention> {
   const r = rows[0]!;
   return {
     waiting: Number(r.waiting),
+    withOthers: Number(r.withOthers),
+    later: Number(r.later),
     hotWaiting: Number(r.hotWaiting),
     urgentWaiting: Number(r.urgentWaiting),
     waitingOverADay: Number(r.waitingOverADay),
+    stale: Number(r.stale),
     oldestWaitingSince: r.oldestWaitingSince ? new Date(r.oldestWaitingSince as string) : null,
     needsReview: Number(r.needsReview),
     lastCallAt: r.lastCallAt ? new Date(r.lastCallAt as string) : null,

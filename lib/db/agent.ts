@@ -455,7 +455,7 @@ export async function raiseIncident(
 
 export interface ClaimedJob {
   id: string;
-  kind: "post_call" | "callback_escalation" | "vendor_purge" | "daily_digest";
+  kind: "post_call" | "callback_escalation" | "vendor_purge" | "daily_digest" | "afternoon_check" | "danger_followup";
   subjectId: string;
   tenantId: string;
   businessId: string;

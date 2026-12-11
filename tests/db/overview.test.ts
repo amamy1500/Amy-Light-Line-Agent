@@ -131,10 +131,10 @@ describe("what needs Amy now", () => {
   });
 
   it("lists who to call: urgent first, then the hottest, then whoever has waited longest", async () => {
-    const queue = await callbackQueue(t.db, 5);
+    const queue = await callbackQueue(t.db, 5, NOW);
     expect(queue.map((c) => [c.contactName, c.urgent])).toEqual([["Matt", true], ["Sam", false], ["Colton", false]]);
     expect(new Date(queue[2]!.waitingSince).toISOString()).toBe("2026-11-15T23:00:00.000Z");
-    expect(await callbackQueue(t.db, 1)).toHaveLength(1);
+    expect(await callbackQueue(t.db, 1, NOW)).toHaveLength(1);
   });
 
   it("matches the inbox's Urgent and Check-what-was-said filters", async () => {
